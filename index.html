@@ -114,6 +114,11 @@ details.general .body{padding:0 16px 16px}
 .stack{display:flex;flex-direction:column;gap:18px;max-width:460px}
 .stack .field span{font-size:.95rem;color:var(--ink);font-weight:600}
 .stack .field small{font-size:.85rem;color:var(--muted);line-height:1.4}
+.backup{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.backup button,.backup label.btn{font:inherit;font-weight:600;color:var(--sage);background:var(--sage-soft);border:0;border-radius:9px;padding:0 16px;height:44px;display:inline-flex;align-items:center;cursor:pointer}
+.backup input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.backup-msg{font-size:.9rem;color:var(--muted);margin:10px 0 0;min-height:1.2em}
+@media (max-width:640px){.backup button,.backup label.btn{flex:1;justify-content:center}}
 </style>
 </head>
 <body>
@@ -136,6 +141,18 @@ details.general .body{padding:0 16px 16px}
     <summary>Gastos generales (para todos los productos)</summary>
     <div class="body" id="general-body"></div>
   </details>
+
+  <details class="general" id="backup">
+    <summary>Copia de seguridad</summary>
+    <div class="body">
+      <p class="hint">Tus datos quedan guardados en este navegador. Para no perderlos si borrás el historial o cambiás de celu, descargá una copia de vez en cuando. Después la podés cargar acá o en otro dispositivo.</p>
+      <div class="backup">
+        <button data-act="export">Descargar copia</button>
+        <label class="btn">Cargar copia<input type="file" id="import-file" accept=".json,application/json"></label>
+      </div>
+      <p class="backup-msg" id="backup-msg" role="status"></p>
+    </div>
+  </details>
 </div>
 
 
@@ -157,7 +174,12 @@ details.general .body{padding:0 16px 16px}
       productos:ps.map(p=>Object.assign(newProd(),p,{items:Array.isArray(p.items)?p.items.filter(it=>it&&U[it.compraUni]&&U[it.usoUni]):[]}))};
   }
   let state=blank();
+  const DRAFT=KEY+'-borrador', STAMP=KEY+'-guardado';
+  let startDirty=false, startSaved=null;
   try{const raw=localStorage.getItem(KEY); if(raw) state=normalize(JSON.parse(raw));}catch(e){}
+  try{const t=Number(localStorage.getItem(STAMP)); if(t) startSaved=new Date(t);}catch(e){}
+  try{const d=localStorage.getItem(DRAFT); if(d){state=normalize(JSON.parse(d));startDirty=true;}}catch(e){}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(e){}
 
   function parseNum(v){
     if(typeof v==='number') return v;
@@ -201,15 +223,22 @@ details.general .body{padding:0 16px 16px}
     else if(dirty) st.innerHTML='Tenés cambios sin guardar<small>Tocá Guardar para no perderlos.</small>';
     else st.innerHTML='✓ Todo guardado'+(lastSaved?'<small>Última vez a las '+hora(lastSaved)+'</small>':'');
   }
-  function markDirty(){dirty=true;paintSave();}
+  let draftT;
+  function markDirty(){
+    dirty=true;paintSave();
+    clearTimeout(draftT);
+    draftT=setTimeout(()=>{try{localStorage.setItem(DRAFT,JSON.stringify(state));}catch(e){}},300);
+  }
   async function commit(){
     if(saving) return;
     saving=true; failed=false; paintSave();
     let ok=true;
-    try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+    clearTimeout(draftT);
+    const now=Date.now();
+    try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(STAMP,String(now));localStorage.removeItem(DRAFT);}catch(e){}
     if(docRef){try{await docRef.set({v:2,data:JSON.parse(JSON.stringify(state)),savedAt:Date.now()});}catch(e){ok=false;}}
     saving=false;
-    if(ok){dirty=false;lastSaved=new Date();} else failed=true;
+    if(ok){dirty=false;lastSaved=new Date(now);} else failed=true;
     paintSave();
   }
   const save=markDirty;
@@ -361,6 +390,7 @@ details.general .body{padding:0 16px 16px}
     const p=cur(), a=b.dataset.act;
     if(a==='sel'){state.sel=Number(b.dataset.i);confirmClear=false;renderPicker();renderProducto();return;}
     if(a==='save'){commit();return;}
+    if(a==='export'){exportar();return;}
     if(a==='add-item'){
       const it={id:uid(),nombre:'',compraCant:1,compraUni:'kg',precio:0,usoCant:0,usoUni:'g'};
       p.items.push(it);renderProducto();save();refresh();
@@ -379,7 +409,33 @@ details.general .body{padding:0 16px 16px}
       const f=document.querySelector('[data-p="nombre"]');if(f)f.focus();return;}
   });
 
+  /* copia de seguridad */
+  const bmsg=t=>{document.getElementById('backup-msg').textContent=t;};
+  function exportar(){
+    try{
+      const blob=new Blob([JSON.stringify({app:'cleos-sin-tacc',v:2,fecha:new Date().toISOString(),data:state},null,2)],{type:'application/json'});
+      const a=document.createElement('a'), d=new Date();
+      const pad=n=>String(n).padStart(2,'0');
+      a.href=URL.createObjectURL(blob);
+      a.download=`cleos-copia-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+      bmsg('Copia descargada. Guardala en un lugar seguro (Drive, mail, etc.).');
+    }catch(e){bmsg('No se pudo descargar la copia en este navegador.');}
+  }
+  document.getElementById('import-file').addEventListener('change',async e=>{
+    const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return;
+    try{
+      const j=JSON.parse(await f.text());
+      const d=j&&j.data&&Array.isArray(j.data.productos)?j.data:(j&&Array.isArray(j.productos)?j:null);
+      if(!d){bmsg('Ese archivo no es una copia de esta calculadora.');return;}
+      state=normalize(d); confirmClear=false; renderAll(); await commit();
+      bmsg('Copia cargada: '+state.productos.length+' producto'+(state.productos.length===1?'':'s')+'.');
+    }catch(err){bmsg('No pude leer ese archivo.');}
+  });
+
   /* inicio */
+  dirty=startDirty; lastSaved=startSaved;
   renderAll(); paintSave();
   if(window.claude&&typeof window.claude.use==='function'){
     (async()=>{
@@ -394,7 +450,7 @@ details.general .body{padding:0 16px 16px}
         docRef=ref;
         if(snap.exists){
           const d=snap.data();
-          if(d&&d.data){state=normalize(d.data);try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}renderAll();}
+          if(d&&d.data&&!startDirty){state=normalize(d.data);try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}renderAll();}
           lastSaved=d&&d.savedAt?new Date(d.savedAt):null; paintSave();
         }else{
           const hasLocal=state.productos.some(p=>p.items.length||String(p.nombre).trim());
