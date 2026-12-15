@@ -168,6 +168,8 @@ details.general .body{padding:0 18px 18px}
 .qty input{width:84px;text-align:center}
 .qty button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:var(--accent);font:600 20px Poppins,sans-serif;cursor:pointer;flex:none}
 .srow .stat{padding-bottom:6px;min-width:92px}
+.packrow{display:grid;grid-template-columns:minmax(0,1fr) 140px 44px;gap:10px;align-items:end;margin-top:10px}
+.note.desc{margin-top:10px}
 .chip.sin{background:#B5371F;color:#FDF2E4}
 @media (max-width:700px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.srow .c-nom{grid-column:1/3;grid-row:1}.srow .del{grid-row:1;grid-column:3}.srow .c-qty{grid-column:1/-1;grid-row:2}.srow .qty input{flex:1;width:auto}.srow .c-uni{grid-column:1/2;grid-row:3}.srow .c-min{grid-column:2/4;grid-row:3}.srow .stat{grid-column:1/-1;grid-row:4;padding:0}}
 
@@ -291,7 +293,7 @@ details.general .body{padding:0 18px 18px}
   const sum=a=>a.reduce((t,x)=>t+(parseNum(x)||0),0);
   const pad=n=>String(n).padStart(2,'0');
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-  const newProd=()=>({id:uid(),nombre:'',rinde:1,horas:0,otros:0,ganancia:50,items:[]});
+  const newProd=()=>({id:uid(),nombre:'',rinde:1,horas:0,otros:0,ganancia:50,items:[],pack:[]});
   const newPed=()=>({id:uid(),cliente:'',fecha:today(),entregado:false,cobrado:'',notas:'',items:[{id:uid(),nombre:'',cant:1,precio:''}]});
   const newGasto=(concepto='',cat='Otros')=>({id:uid(),fecha:today(),concepto,cat,monto:''});
   const STIPOS=['Ingredientes','Packaging','Productos listos','Otros'];
@@ -304,7 +306,7 @@ details.general .body{padding:0 18px 18px}
     const peds=Array.isArray(s.pedidos)?s.pedidos.filter(p=>p&&p.id).map(p=>Object.assign(newPed(),p,{items:Array.isArray(p.items)?p.items.filter(Boolean).map(i=>Object.assign({id:uid(),nombre:'',cant:1,precio:''},i)):[]})):[];
     const gs=Array.isArray(s.gastos)?s.gastos.filter(g=>g&&g.id).map(g=>Object.assign(newGasto(),g)):null;
     return {sel:Math.min(ps.length-1,Math.max(0,Number(s.sel)||0)),config:Object.assign(b.config,s.config||{}),
-      productos:ps.map(p=>Object.assign(newProd(),p,{items:Array.isArray(p.items)?p.items.filter(it=>it&&U[it.compraUni]&&U[it.usoUni]):[]})),
+      productos:ps.map(p=>Object.assign(newProd(),p,{items:Array.isArray(p.items)?p.items.filter(it=>it&&U[it.compraUni]&&U[it.usoUni]):[],pack:Array.isArray(p.pack)?p.pack.filter(k=>k&&k.id):[]})),
       pedidos:peds,gastos:gs,stock:Array.isArray(s.stock)?s.stock.filter(x=>x&&x.id).map(x=>Object.assign(newStock(),x,{uni:U[x.uni]?x.uni:'u',tipo:STIPOS.includes(x.tipo)?x.tipo:'Otros'})):null};
   }
   function seedGastos(){ // primera vez: los gastos de arranque que ya están en marcha, sin montos
@@ -353,6 +355,53 @@ details.general .body{padding:0 18px 18px}
   const cur=()=>state.productos[state.sel];
   const prodByName=n=>{n=String(n||'').trim().toLowerCase();return n?state.productos.find(p=>String(p.nombre).trim().toLowerCase()===n):null};
 
+  const norm=n=>String(n||'').trim().toLowerCase();
+  const stockByName=n=>{n=norm(n);return n?state.stock.find(x=>norm(x.nombre)===n):null};
+  const r3=n=>Math.round(n*1000)/1000;
+  const UCORTA={kg:'kg',g:'g',l:'l',ml:'ml',u:''};
+  /* stock que usa un pedido: ingredientes de la receta (o el producto listo) + packaging por unidad */
+  function consumo(ped){
+    const need=new Map(), faltan=new Set();
+    const add=(nombre,cant,fam)=>{ // fam null: misma unidad que el stock
+      if(!(cant>0)||!String(nombre||'').trim()) return;
+      const s=stockByName(nombre);
+      if(!s||!U[s.uni]||(fam&&U[s.uni].fam!==fam)){faltan.add(String(nombre).trim());return;}
+      need.set(s.id,(need.get(s.id)||0)+(fam?cant/U[s.uni].f:cant));
+    };
+    for(const it of ped.items){
+      const c=parseNum(it.cant)||0; if(!(c>0)||!String(it.nombre).trim()) continue;
+      const pr=prodByName(it.nombre);
+      const listo=state.stock.find(x=>x.tipo==='Productos listos'&&norm(x.nombre)===norm(it.nombre));
+      if(listo) add(listo.nombre,c,null);
+      else if(pr&&pr.items.length){const rd=calc(pr).rinde; for(const ing of pr.items) add(ing.nombre,(parseNum(ing.usoCant)||0)*U[ing.usoUni].f*c/rd,U[ing.usoUni].fam);}
+      else faltan.add('la receta de '+String(it.nombre).trim());
+      if(pr) for(const k of pr.pack) add(k.nombre,(parseNum(k.cant)||0)*c,null);
+    }
+    return {need,faltan:[...faltan]};
+  }
+  function descontar(ped){
+    const {need,faltan}=consumo(ped), desc=[];
+    for(const [id,n] of need){
+      const s=state.stock.find(x=>x.id===id); if(!s) continue;
+      const tiene=parseNum(s.cant)||0, sale=Math.min(tiene,n);
+      s.cant=String(r3(tiene-sale)); desc.push({id,n:r3(sale),pidio:r3(n)});
+    }
+    ped.desc=desc; ped.faltan=faltan;
+  }
+  function devolver(ped){
+    for(const d of (ped.desc||[])){const s=state.stock.find(x=>x.id===d.id); if(s) s.cant=String(r3((parseNum(s.cant)||0)+(parseNum(d.n)||0)));}
+    delete ped.desc; delete ped.faltan;
+  }
+  function descHTML(p){
+    if(!p.entregado||!p.desc) return '';
+    const parts=p.desc.map(d=>{const s=state.stock.find(x=>x.id===d.id);if(!s)return '';
+      const corto=d.n<d.pidio?` (te faltaron ${show(r3(d.pidio-d.n))}${UCORTA[s.uni]?' '+UCORTA[s.uni]:''})`:'';
+      return `${show(d.n)}${UCORTA[s.uni]?' '+UCORTA[s.uni]:''} ${esc(s.nombre)}${corto}`;}).filter(Boolean);
+    let h=parts.length?`<p class="note desc"><b>Se descontó del stock:</b> ${parts.join(' · ')}</p>`:'';
+    if(p.faltan&&p.faltan.length) h+=`<p class="note desc">No lo encontré en Stock, así que no se descontó: ${p.faltan.map(esc).join(', ')}. Para que cuente, cargalo en Stock con el mismo nombre.</p>`;
+    return h;
+  }
+
   /* cálculos de pedidos */
   const pedTotal=p=>p.items.reduce((t,i)=>t+(parseNum(i.cant)||0)*(parseNum(i.precio)||0),0);
 
@@ -394,7 +443,7 @@ details.general .body{padding:0 18px 18px}
     costos:['Costos y precios','Elegí un producto y cargá sus ingredientes: cuánto comprás, cuánto te sale y cuánto usás. El precio de venta se calcula solo.'],
     pedidos:['Pedidos','Anotá cada pedido: quién lo pidió, para cuándo, qué lleva y cuánto te pagaron. Marcalo como entregado cuando sale.'],
     gastos:['Gastos aparte','Lo que comprás para arrancar y vender, fuera de las recetas: stickers, papel para packaging, folletos, herramientas.'],
-    stock:['Stock','Lo que tenés en casa: ingredientes, packaging y productos listos. Poné un mínimo y te avisa cuando hay que reponer.'],
+    stock:['Stock','Cargá en Tengo cuánto tenés de cada cosa. Cuando marcás un pedido como entregado, se descuenta solo: ingredientes de la receta y packaging. Poné un mínimo y te avisa cuando hay que reponer.'],
     ganancias:['Ganancias','Cuánto vendiste, cuánto cobraste y cuánto te quedó, sacando lo que cuesta hacer cada producto y los gastos aparte.']
   };
   let tab='costos';
@@ -477,6 +526,16 @@ details.general .body{padding:0 18px 18px}
         <p class="hint">Completá cuánto comprás y cuánto te sale. Ejemplo: compro 1 kg de premezcla, me sale $3.000, uso 250 g.</p>
         <div id="items">${p.items.map(itemHTML).join('')||'<p class="empty">Todavía no hay ingredientes. Tocá Agregar ingrediente para cargar el primero.</p>'}</div>
         <button class="add" data-act="add-item">Agregar ingrediente</button>
+        <h3>Packaging de cada unidad</h3>
+        <p class="hint">Lo que lleva cada unidad cuando la entregás: sticker, papel, folleto. Al marcar un pedido como entregado se descuenta del Stock, junto con los ingredientes.</p>
+        <datalist id="stock-list">${state.stock.filter(x=>x.tipo!=='Ingredientes'&&String(x.nombre).trim()).map(x=>`<option value="${esc(x.nombre)}">`).join('')}</datalist>
+        <div id="packs">${p.pack.map(k=>`<div class="packrow" data-pack="${esc(k.id)}">
+          <label class="field"><span>Qué lleva</span><input list="stock-list" data-k="nombre" value="${esc(k.nombre)}" placeholder="Ej: Stickers"></label>
+          <label class="field"><span>Cant. por unidad</span><input inputmode="decimal" data-k="cant" value="${show(k.cant)}" placeholder="1"></label>
+          <button class="del" data-act="del-pack" aria-label="Quitar ${esc(k.nombre)||'packaging'}">×</button>
+        </div>`).join('')}</div>
+        ${!p.pack.length&&state.stock.some(x=>x.tipo==='Packaging'&&String(x.nombre).trim())?`<button class="add" data-act="pack-all">+ 1 de cada packaging (${state.stock.filter(x=>x.tipo==='Packaging'&&String(x.nombre).trim()).map(x=>esc(x.nombre)).join(', ')})</button>`:''}
+        <button class="add" data-act="add-pack">Agregar packaging</button>
         <h3>Para cerrar el precio</h3>
         <div class="grid4" style="margin-top:10px">
           <label class="field"><span>Rinde (unidades)</span><input inputmode="decimal" data-p="rinde" data-t="num" value="${show(p.rinde)}" placeholder="1"></label>
@@ -540,6 +599,7 @@ details.general .body{padding:0 18px 18px}
         <span data-pago>${pagoHTML(p)}</span>
       </div>
       <label class="field ped-notes"><span>Notas</span><input data-pf="notas" value="${esc(p.notas)}" placeholder="Sin TACC, envío a…, retira el…"></label>
+      ${descHTML(p)}
     </div>`;
   }
   function renderPedidos(){
@@ -683,6 +743,8 @@ details.general .body{padding:0 18px 18px}
     const p=cur();
     if(el.dataset.p){p[el.dataset.p]=v;return 'p';}
     if(el.dataset.c){state.config[el.dataset.c]=v;return 'c';}
+    const pk=el.closest&&el.closest('[data-pack]');
+    if(pk&&el.dataset.k){const k=p.pack.find(x=>x.id===pk.dataset.pack); if(k){k[el.dataset.k]=v;return 'pack';}return null;}
     const box=el.closest&&el.closest('[data-item]');
     if(box&&el.dataset.f){const it=p.items.find(x=>x.id===box.dataset.item); if(it){it[el.dataset.f]=v;return el.dataset.f;}}
     return null;
@@ -691,6 +753,7 @@ details.general .body{padding:0 18px 18px}
     if(f==='ped'){refreshPed(el.closest('[data-ped]').dataset.ped);return;}
     if(f==='gasto'){refreshGastos();return;}
     if(f==='stock'){refreshStock(el.closest('[data-stock]').dataset.stock);return;}
+    if(f==='pack') return;
     refresh();
   }
   document.addEventListener('input',e=>{const el=e.target;if(el.tagName==='SELECT'||el.id==='periodo')return; const f=apply(el); if(f){save();after(f,el);}});
@@ -737,7 +800,7 @@ details.general .body{padding:0 18px 18px}
     if(a==='add-line'&&ped){const it={id:uid(),nombre:'',cant:1,precio:''};ped.items.push(it);renderPedidos();save();
       const f=document.querySelector(`[data-line="${it.id}"] [data-lf="nombre"]`);if(f)f.focus();return;}
     if(a==='del-line'&&ped){const id=b.closest('[data-line]').dataset.line;ped.items=ped.items.filter(x=>x.id!==id);renderPedidos();save();return;}
-    if(a==='toggle-ent'&&ped){ped.entregado=!ped.entregado;renderPedidos();save();return;}
+    if(a==='toggle-ent'&&ped){ped.entregado=!ped.entregado;if(ped.entregado)descontar(ped);else devolver(ped);renderPedidos();save();return;}
     if(a==='cobrar-todo'&&ped){ped.cobrado=String(pedTotal(ped));renderPedidos();save();return;}
     if(a==='del-ped'&&ped){
       if(confirmPed!==ped.id){confirmPed=ped.id;b.textContent='?';b.setAttribute('aria-label','Tocá de nuevo para borrar');setTimeout(()=>{if(confirmPed===ped.id){confirmPed=null;if(b.isConnected){b.textContent='×';b.setAttribute('aria-label','Borrar pedido');}}},4000);return;}
@@ -776,6 +839,10 @@ details.general .body{padding:0 18px 18px}
       p.items.push(it);renderProducto();save();refresh();
       const f=document.querySelector(`[data-item="${it.id}"] [data-f="nombre"]`); if(f)f.focus(); return;
     }
+    if(a==='add-pack'){const k={id:uid(),nombre:'',cant:'1'};p.pack.push(k);renderProducto();save();
+      const f=document.querySelector(`[data-pack="${k.id}"] [data-k="nombre"]`);if(f)f.focus();return;}
+    if(a==='pack-all'){for(const x of state.stock) if(x.tipo==='Packaging'&&String(x.nombre).trim()) p.pack.push({id:uid(),nombre:x.nombre,cant:'1'});renderProducto();save();return;}
+    if(a==='del-pack'){const id=b.closest('[data-pack]').dataset.pack;p.pack=p.pack.filter(x=>x.id!==id);renderProducto();save();return;}
     if(a==='del-item'){const id=b.closest('[data-item]').dataset.item;p.items=p.items.filter(x=>x.id!==id);renderProducto();save();refresh();return;}
     if(a==='clear'){
       if(!confirmClear){confirmClear=true;b.textContent='Tocá de nuevo para borrar este producto';
