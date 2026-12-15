@@ -5,6 +5,7 @@ Herramienta de Cleo’s para llevar el negocio desde el celular o la compu. Tien
 - **Costos y precios**: cargás los ingredientes de cada producto (cuánto comprás, cuánto te sale y cuánto usás), el rinde, las horas de trabajo, el packaging y el % de ganancia. Calcula el precio de venta sugerido por unidad, con el desglose de costos. En **Gastos generales** cargás el valor de tu hora, los gastos fijos del mes y cuántas unidades hacés por mes.
 - **Pedidos**: cada pedido con cliente, fecha, productos, cantidades y precio, cuánto te pagaron y si ya se entregó. Si el producto existe en Costos y precios, el precio se completa solo.
 - **Gastos aparte**: lo que comprás fuera de las recetas, como stickers, papel para packaging, folletos o herramientas.
+- **Stock**: qué tenés de ingredientes, packaging y productos listos. Sumás y restás con + y −, ponés un mínimo y te avisa qué está por acabarse. Un botón trae los ingredientes de tus recetas.
 - **Ganancias**: por mes o desde el principio, cuántas unidades vendiste, cuánto vendiste, cuánto cobraste y cuánto te quedó, restando lo que cuesta hacer cada producto y los gastos aparte.
 
 Los cambios se guardan con el botón **Guardar** de la barra de arriba.

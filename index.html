@@ -158,6 +158,19 @@ details.general .body{padding:0 18px 18px}
 @media (max-width:700px){.gasto{grid-template-columns:1fr 1fr 44px}.gasto .c-con{grid-column:1/-1;grid-row:1}.gasto .c-fec{grid-column:1/2}.gasto .c-cat{grid-column:2/4}.gasto .c-mon{grid-column:1/3}}
 .gtot{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-weight:700;color:var(--accent);font-size:1.2rem}
 
+/* stock */
+.alerts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.sgroup{margin-top:18px}
+.sgroup h2{margin:0 0 8px;font-size:1.1rem}
+.srow{display:grid;grid-template-columns:minmax(0,2fr) auto 124px 110px auto 44px;gap:8px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
+.srow:last-child{border-bottom:0}
+.qty{display:flex;align-items:center;gap:4px}
+.qty input{width:84px;text-align:center}
+.qty button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:var(--accent);font:600 20px Poppins,sans-serif;cursor:pointer;flex:none}
+.srow .stat{padding-bottom:6px;min-width:92px}
+.chip.sin{background:#B5371F;color:#FDF2E4}
+@media (max-width:700px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.srow .c-nom{grid-column:1/3;grid-row:1}.srow .del{grid-row:1;grid-column:3}.srow .c-qty{grid-column:1/-1;grid-row:2}.srow .qty input{flex:1;width:auto}.srow .c-uni{grid-column:1/2;grid-row:3}.srow .c-min{grid-column:2/4;grid-row:3}.srow .stat{grid-column:1/-1;grid-row:4;padding:0}}
+
 /* ganancias */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
 @media (max-width:700px){.kpis{grid-template-columns:1fr 1fr}}
@@ -191,6 +204,7 @@ details.general .body{padding:0 18px 18px}
     <button role="tab" data-tab="costos" aria-selected="true">Costos y precios</button>
     <button role="tab" data-tab="pedidos" aria-selected="false">Pedidos</button>
     <button role="tab" data-tab="gastos" aria-selected="false">Gastos aparte</button>
+    <button role="tab" data-tab="stock" aria-selected="false">Stock</button>
     <button role="tab" data-tab="ganancias" aria-selected="false">Ganancias</button>
   </nav>
 </div>
@@ -213,7 +227,7 @@ details.general .body{padding:0 18px 18px}
     <details class="general" id="backup">
       <summary>Copia de seguridad</summary>
       <div class="body">
-        <p class="hint">Tus datos (productos, pedidos y gastos) quedan guardados en este navegador. Para no perderlos si borrás el historial o cambiás de celu, descargá una copia de vez en cuando. Después la podés cargar acá o en otro dispositivo.</p>
+        <p class="hint">Tus datos (productos, pedidos, gastos y stock) quedan guardados en este navegador. Para no perderlos si borrás el historial o cambiás de celu, descargá una copia de vez en cuando. Después la podés cargar acá o en otro dispositivo.</p>
         <div class="backup">
           <button data-act="export">Descargar copia</button>
           <label class="btn">Cargar copia<input type="file" id="import-file" accept=".json,application/json"></label>
@@ -244,6 +258,20 @@ details.general .body{padding:0 18px 18px}
     </div>
   </section>
 
+  <section class="view" id="v-stock" hidden>
+    <div class="toolbar">
+      <div class="seg" id="stock-filter" role="group" aria-label="Mostrar">
+        <button data-f="all" aria-pressed="true">Todo</button>
+        <button data-f="low" aria-pressed="false">A reponer</button>
+      </div>
+      <button class="btn2" data-act="stock-from-recipes" style="margin-top:0">Traer ingredientes de las recetas</button>
+      <button class="main" data-act="new-stock">+ Agregar</button>
+    </div>
+    <div id="stock-alerts" class="alerts" role="status"></div>
+    <p class="backup-msg" id="stock-msg" role="status" style="margin:0"></p>
+    <div id="stock"></div>
+  </section>
+
   <section class="view" id="v-ganancias" hidden>
     <div class="toolbar">
       <label class="field" style="max-width:240px"><span>Período</span><select id="periodo"></select></label>
@@ -266,7 +294,9 @@ details.general .body{padding:0 18px 18px}
   const newProd=()=>({id:uid(),nombre:'',rinde:1,horas:0,otros:0,ganancia:50,items:[]});
   const newPed=()=>({id:uid(),cliente:'',fecha:today(),entregado:false,cobrado:'',notas:'',items:[{id:uid(),nombre:'',cant:1,precio:''}]});
   const newGasto=(concepto='',cat='Otros')=>({id:uid(),fecha:today(),concepto,cat,monto:''});
-  const blank=()=>({sel:0,config:{valorHora:0,fijosMes:0,produccion:0},productos:[newProd()],pedidos:[],gastos:null});
+  const STIPOS=['Ingredientes','Packaging','Productos listos','Otros'];
+  const newStock=(nombre='',tipo='Ingredientes',uni='kg')=>({id:uid(),nombre,tipo,cant:'',uni,min:''});
+  const blank=()=>({sel:0,config:{valorHora:0,fijosMes:0,produccion:0},productos:[newProd()],pedidos:[],gastos:null,stock:null});
   function normalize(s){
     const b=blank(); s=s||{};
     const ps=Array.isArray(s.productos)?s.productos.filter(p=>p&&(String(p.nombre||'').trim()||(Array.isArray(p.items)&&p.items.length))):[];
@@ -275,9 +305,10 @@ details.general .body{padding:0 18px 18px}
     const gs=Array.isArray(s.gastos)?s.gastos.filter(g=>g&&g.id).map(g=>Object.assign(newGasto(),g)):null;
     return {sel:Math.min(ps.length-1,Math.max(0,Number(s.sel)||0)),config:Object.assign(b.config,s.config||{}),
       productos:ps.map(p=>Object.assign(newProd(),p,{items:Array.isArray(p.items)?p.items.filter(it=>it&&U[it.compraUni]&&U[it.usoUni]):[]})),
-      pedidos:peds,gastos:gs};
+      pedidos:peds,gastos:gs,stock:Array.isArray(s.stock)?s.stock.filter(x=>x&&x.id).map(x=>Object.assign(newStock(),x,{uni:U[x.uni]?x.uni:'u',tipo:STIPOS.includes(x.tipo)?x.tipo:'Otros'})):null};
   }
   function seedGastos(){ // primera vez: los gastos de arranque que ya están en marcha, sin montos
+    if(state.stock===null) state.stock=[newStock('Stickers','Packaging','u'),newStock('Papel para packaging','Packaging','u'),newStock('Folletos','Packaging','u')];
     if(state.gastos===null) state.gastos=[newGasto('Stickers para los panes dulces','Stickers y etiquetas'),newGasto('Papel para packaging','Packaging'),newGasto('Folletos','Folletos e imprenta')];
   }
   let state=blank();
@@ -363,6 +394,7 @@ details.general .body{padding:0 18px 18px}
     costos:['Costos y precios','Elegí un producto y cargá sus ingredientes: cuánto comprás, cuánto te sale y cuánto usás. El precio de venta se calcula solo.'],
     pedidos:['Pedidos','Anotá cada pedido: quién lo pidió, para cuándo, qué lleva y cuánto te pagaron. Marcalo como entregado cuando sale.'],
     gastos:['Gastos aparte','Lo que comprás para arrancar y vender, fuera de las recetas: stickers, papel para packaging, folletos, herramientas.'],
+    stock:['Stock','Lo que tenés en casa: ingredientes, packaging y productos listos. Poné un mínimo y te avisa cuando hay que reponer.'],
     ganancias:['Ganancias','Cuánto vendiste, cuánto cobraste y cuánto te quedó, sacando lo que cuesta hacer cada producto y los gastos aparte.']
   };
   let tab='costos';
@@ -375,6 +407,7 @@ details.general .body{padding:0 18px 18px}
     document.getElementById('v-sub').textContent=VIEWS[t][1];
     if(t==='pedidos') renderPedidos();
     if(t==='gastos') renderGastos();
+    if(t==='stock') renderStock();
     if(t==='ganancias') renderGanancias();
   }
 
@@ -539,6 +572,43 @@ details.general .body{padding:0 18px 18px}
   }
   const refreshGastos=()=>{const e=document.getElementById('gtot');if(e)e.textContent=$0(sum(state.gastos.map(g=>g.monto)));};
 
+  /* dibujo: stock */
+  let stockFilter='all', confirmStock=null;
+  const stStep=u=>(u==='g'||u==='ml')?100:1;
+  function stStatus(x){
+    const c=parseNum(x.cant)||0, m=parseNum(x.min)||0;
+    if(c<=0) return 'sin'; if(m>0&&c<=m) return 'low'; return 'ok';
+  }
+  function statHTML(x){const s=stStatus(x);return s==='sin'?'<span class="chip sin">Sin stock</span>':s==='low'?'<span class="chip debe">A reponer</span>':'<span class="chip ok">Hay</span>';}
+  function stockRow(x){
+    return `<div class="srow" data-stock="${esc(x.id)}">
+      <label class="field c-nom"><span>Qué</span><input data-sf="nombre" value="${esc(x.nombre)}" placeholder="Ej: harina de arroz"></label>
+      <div class="field c-qty"><span>Tengo</span><div class="qty"><button type="button" data-act="st-minus" aria-label="Menos">−</button><input inputmode="decimal" data-sf="cant" value="${show(x.cant)}" placeholder="0" aria-label="Cantidad de ${esc(x.nombre)}"><button type="button" data-act="st-plus" aria-label="Más">+</button></div></div>
+      <label class="field c-uni"><span>Unidad</span><select data-sf="uni">${Object.keys(U).map(u=>`<option value="${u}" ${u===x.uni?'selected':''}>${U[u].label}</option>`).join('')}</select></label>
+      <label class="field c-min"><span>Avisame con</span><input inputmode="decimal" data-sf="min" value="${show(x.min)}" placeholder="mínimo"></label>
+      <div class="stat" data-stat>${statHTML(x)}</div>
+      <button class="del" data-act="del-stock" aria-label="Borrar">${confirmStock===x.id?'?':'×'}</button>
+    </div>`;
+  }
+  function stockAlerts(){
+    const low=state.stock.filter(x=>String(x.nombre).trim()&&stStatus(x)!=='ok');
+    const el=document.getElementById('stock-alerts'); if(!el)return;
+    el.innerHTML=low.length?low.map(x=>`<span class="chip ${stStatus(x)==='sin'?'sin':'debe'}">${esc(x.nombre)}</span>`).join(''):'<span class="chip ok">Tenés todo por encima del mínimo</span>';
+  }
+  function renderStock(){
+    document.querySelectorAll('#stock-filter button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===stockFilter));
+    const list=state.stock.filter(x=>stockFilter==='all'||stStatus(x)!=='ok');
+    const groups=STIPOS.map(tp=>[tp,list.filter(x=>x.tipo===tp)]).filter(g=>g[1].length);
+    document.getElementById('stock').innerHTML=groups.length?groups.map(([tp,xs])=>`<div class="sgroup"><h2>${tp}</h2><div class="panel">${xs.map(stockRow).join('')}<button class="add" data-act="new-stock" data-tipo="${tp}">+ Agregar en ${tp.toLowerCase()}</button></div></div>`).join('')
+      :`<div class="panel"><p class="empty" style="margin:0">${stockFilter==='low'?'No hay nada para reponer.':'Todavía no cargaste nada. Tocá Agregar o traé los ingredientes de tus recetas.'}</p></div>`;
+    stockAlerts();
+  }
+  function refreshStock(id){
+    const x=state.stock.find(y=>y.id===id), el=document.querySelector(`[data-stock="${id}"]`);
+    if(x&&el) el.querySelector('[data-stat]').innerHTML=statHTML(x);
+    stockAlerts();
+  }
+
   /* dibujo: ganancias */
   const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   let periodo=null;
@@ -606,6 +676,8 @@ details.general .body{padding:0 18px 18px}
       if(ln&&el.dataset.lf){const it=p.items.find(x=>x.id===ln.dataset.line); if(it){it[el.dataset.lf]=v;return 'ped';}}
       return null;
     }
+    const sk=el.closest&&el.closest('[data-stock]');
+    if(sk&&el.dataset.sf){const x=state.stock.find(y=>y.id===sk.dataset.stock); if(x){x[el.dataset.sf]=v;return 'stock';}return null;}
     const g=el.closest&&el.closest('[data-gasto]');
     if(g&&el.dataset.gf){const x=state.gastos.find(y=>y.id===g.dataset.gasto); if(x){x[el.dataset.gf]=v;return 'gasto';}return null;}
     const p=cur();
@@ -618,6 +690,7 @@ details.general .body{padding:0 18px 18px}
   function after(f,el){
     if(f==='ped'){refreshPed(el.closest('[data-ped]').dataset.ped);return;}
     if(f==='gasto'){refreshGastos();return;}
+    if(f==='stock'){refreshStock(el.closest('[data-stock]').dataset.stock);return;}
     refresh();
   }
   document.addEventListener('input',e=>{const el=e.target;if(el.tagName==='SELECT'||el.id==='periodo')return; const f=apply(el); if(f){save();after(f,el);}});
@@ -655,6 +728,7 @@ details.general .body{padding:0 18px 18px}
   document.addEventListener('click',e=>{
     const tb=e.target.closest('#tabs button'); if(tb){setTab(tb.dataset.tab);return;}
     const fb=e.target.closest('#ped-filter button'); if(fb){pedFilter=fb.dataset.f;renderPedidos();return;}
+    const sb=e.target.closest('#stock-filter button'); if(sb){stockFilter=sb.dataset.f;renderStock();return;}
     const b=e.target.closest('[data-act]'); if(!b)return;
     const a=b.dataset.act;
     const pedEl=b.closest('[data-ped]'), ped=pedEl&&state.pedidos.find(x=>x.id===pedEl.dataset.ped);
@@ -668,6 +742,23 @@ details.general .body{padding:0 18px 18px}
     if(a==='del-ped'&&ped){
       if(confirmPed!==ped.id){confirmPed=ped.id;b.textContent='?';b.setAttribute('aria-label','Tocá de nuevo para borrar');setTimeout(()=>{if(confirmPed===ped.id){confirmPed=null;if(b.isConnected){b.textContent='×';b.setAttribute('aria-label','Borrar pedido');}}},4000);return;}
       confirmPed=null;state.pedidos=state.pedidos.filter(x=>x!==ped);renderPedidos();save();return;
+    }
+    const skEl=b.closest('[data-stock]'), sk=skEl&&state.stock.find(x=>x.id===skEl.dataset.stock);
+    if((a==='st-plus'||a==='st-minus')&&sk){
+      const st=stStep(sk.uni), n=Math.max(0,(parseNum(sk.cant)||0)+(a==='st-plus'?st:-st));
+      sk.cant=String(Math.round(n*1000)/1000); skEl.querySelector('[data-sf="cant"]').value=show(sk.cant); save(); refreshStock(sk.id); return;
+    }
+    if(a==='new-stock'){const x=newStock('',b.dataset.tipo||'Ingredientes',b.dataset.tipo==='Ingredientes'||!b.dataset.tipo?'kg':'u');state.stock.push(x);if(stockFilter==='low')stockFilter='all';renderStock();save();
+      const f=document.querySelector(`[data-stock="${x.id}"] [data-sf="nombre"]`);if(f)f.focus();return;}
+    if(a==='del-stock'&&sk){
+      if(confirmStock!==sk.id){confirmStock=sk.id;b.textContent='?';b.setAttribute('aria-label','Tocá de nuevo para borrar');setTimeout(()=>{if(confirmStock===sk.id){confirmStock=null;if(b.isConnected){b.textContent='×';b.setAttribute('aria-label','Borrar');}}},4000);return;}
+      confirmStock=null;state.stock=state.stock.filter(x=>x!==sk);renderStock();save();return;
+    }
+    if(a==='stock-from-recipes'){
+      const have=new Set(state.stock.map(x=>String(x.nombre).trim().toLowerCase()));let n=0;
+      for(const p of state.productos) for(const it of p.items){const k=String(it.nombre).trim();if(k&&!have.has(k.toLowerCase())){have.add(k.toLowerCase());state.stock.push(newStock(k,'Ingredientes',U[it.compraUni]?it.compraUni:'kg'));n++;}}
+      document.getElementById('stock-msg').textContent=n?`Agregué ${n} ingrediente${n===1?'':'s'} de tus recetas. Completá cuánto tenés.`:'Ya están todos los ingredientes de tus recetas (o todavía no cargaste ninguno en Costos y precios).';
+      if(n){stockFilter='all';renderStock();save();} return;
     }
     if(a==='new-gasto'){const g=newGasto();state.gastos.push(g);renderGastos();save();
       const f=document.querySelector(`[data-gasto="${g.id}"] [data-gf="concepto"]`);if(f)f.focus();return;}
@@ -718,7 +809,7 @@ details.general .body{padding:0 18px 18px}
       const d=j&&j.data&&Array.isArray(j.data.productos)?j.data:(j&&Array.isArray(j.productos)?j:null);
       if(!d){bmsg('Ese archivo no es una copia de esta calculadora.');return;}
       state=normalize(d); seedGastos(); confirmClear=false; renderAll(); await commit();
-      bmsg('Copia cargada: '+state.productos.length+' producto'+(state.productos.length===1?'':'s')+', '+state.pedidos.length+' pedido'+(state.pedidos.length===1?'':'s')+'.');
+      bmsg('Copia cargada: '+state.productos.length+' producto'+(state.productos.length===1?'':'s')+', '+state.pedidos.length+' pedido'+(state.pedidos.length===1?'':'s')+', '+state.stock.length+' cosa'+(state.stock.length===1?'':'s')+' en stock.');
     }catch(err){bmsg('No pude leer ese archivo.');}
   });
 
