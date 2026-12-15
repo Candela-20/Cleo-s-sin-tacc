@@ -1,11 +1,11 @@
-# Cleo’s sin TACC: costos y precios
+# Cleo’s: costos, pedidos y ganancias
 
-Calculadora para sacar el costo y el precio de venta de cada producto.
+Herramienta de Cleo’s para llevar el negocio desde el celular o la compu. Tiene cuatro secciones:
 
-- Cargás los ingredientes de cada producto: cuánto comprás, cuánto te sale y cuánto usás en la receta.
-- Sumás el rinde, las horas de trabajo, el packaging y el % de ganancia.
-- La página calcula el precio de venta sugerido por unidad, con el desglose de costos.
-- En **Gastos generales** cargás el valor de tu hora, los gastos fijos del mes y cuántas unidades hacés por mes.
+- **Costos y precios**: cargás los ingredientes de cada producto (cuánto comprás, cuánto te sale y cuánto usás), el rinde, las horas de trabajo, el packaging y el % de ganancia. Calcula el precio de venta sugerido por unidad, con el desglose de costos. En **Gastos generales** cargás el valor de tu hora, los gastos fijos del mes y cuántas unidades hacés por mes.
+- **Pedidos**: cada pedido con cliente, fecha, productos, cantidades y precio, cuánto te pagaron y si ya se entregó. Si el producto existe en Costos y precios, el precio se completa solo.
+- **Gastos aparte**: lo que comprás fuera de las recetas, como stickers, papel para packaging, folletos o herramientas.
+- **Ganancias**: por mes o desde el principio, cuántas unidades vendiste, cuánto vendiste, cuánto cobraste y cuánto te quedó, restando lo que cuesta hacer cada producto y los gastos aparte.
 
 Los cambios se guardan con el botón **Guardar** de la barra de arriba.
 
@@ -13,4 +13,4 @@ Los cambios se guardan con el botón **Guardar** de la barra de arriba.
 
 Es un solo archivo, `index.html`. Abrilo en el navegador o publicalo con GitHub Pages.
 
-Fuera de Claude, los datos quedan guardados en el navegador del dispositivo donde la uses.
+Fuera de Claude, los datos quedan guardados en el navegador del dispositivo donde la uses. En **Copia de seguridad** podés descargar una copia y cargarla en otro dispositivo.
