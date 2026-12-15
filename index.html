@@ -134,8 +134,8 @@ details.general .body{padding:0 18px 18px}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
 .ped{margin-bottom:14px;position:relative}
 .ped.done{opacity:.92}
-.ped-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto auto;gap:10px;align-items:end}
-@media (max-width:640px){.ped-top{grid-template-columns:minmax(0,1fr) auto auto}.ped-top .field:first-child{grid-column:1/-1}}
+.ped-top{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+@media (max-width:640px){.ped-top{grid-template-columns:minmax(0,1fr) auto}.ped-top .field:first-child{grid-column:1/-1}}
 .state{font-family:inherit;font-size:.88rem;font-weight:600;min-height:44px;padding:0 14px;border-radius:999px;border:0;cursor:pointer;background:var(--rosa);color:#9D3B25;white-space:nowrap}
 .state.on{background:var(--salvia);color:#FDF2E4}
 .lines{margin-top:12px}
@@ -152,10 +152,6 @@ details.general .body{padding:0 18px 18px}
 .ped-notes{margin-top:10px}
 .ped .rm{position:absolute;right:12px;top:12px}
 
-/* gastos */
-.gasto{display:grid;grid-template-columns:150px minmax(0,1.6fr) minmax(0,1.5fr) 140px 44px;gap:8px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
-.gasto:last-child{border-bottom:0}
-@media (max-width:700px){.gasto{grid-template-columns:1fr 1fr 44px}.gasto .c-con{grid-column:1/-1;grid-row:1}.gasto .c-fec{grid-column:1/2}.gasto .c-cat{grid-column:2/4}.gasto .c-mon{grid-column:1/3}}
 .gtot{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-weight:700;color:var(--accent);font-size:1.2rem}
 
 /* stock */
@@ -168,7 +164,12 @@ details.general .body{padding:0 18px 18px}
 .qty input{width:84px;text-align:center}
 .qty button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:var(--accent);font:600 20px Poppins,sans-serif;cursor:pointer;flex:none}
 .srow .stat{padding-bottom:6px;min-width:92px}
-.packrow{display:grid;grid-template-columns:minmax(0,1fr) 140px 44px;gap:10px;align-items:end;margin-top:10px}
+.packrow{display:grid;grid-template-columns:minmax(0,1.4fr) 90px 100px 120px 44px;gap:10px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
+.packrow .cost{grid-column:1/-1;margin:0}
+@media (max-width:640px){.packrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.packrow .field:first-child{grid-column:1/3}.packrow .c-por{grid-column:1/2}.packrow .c-com{grid-column:2/4}.packrow .c-pag{grid-column:1/3}.packrow .del{grid-row:1;grid-column:3}}
+.oldg{background:var(--rosa-soft);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:.9rem}
+.ped-del{display:block;margin-top:6px}
+.oldg .plain{display:block;padding-top:6px}
 .note.desc{margin-top:10px}
 .chip.sin{background:#B5371F;color:#FDF2E4}
 @media (max-width:700px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.srow .c-nom{grid-column:1/3;grid-row:1}.srow .del{grid-row:1;grid-column:3}.srow .c-qty{grid-column:1/-1;grid-row:2}.srow .qty input{flex:1;width:auto}.srow .c-uni{grid-column:1/2;grid-row:3}.srow .c-min{grid-column:2/4;grid-row:3}.srow .stat{grid-column:1/-1;grid-row:4;padding:0}}
@@ -205,7 +206,6 @@ details.general .body{padding:0 18px 18px}
   <nav class="tabs" role="tablist" id="tabs">
     <button role="tab" data-tab="costos" aria-selected="true">Costos y precios</button>
     <button role="tab" data-tab="pedidos" aria-selected="false">Pedidos</button>
-    <button role="tab" data-tab="gastos" aria-selected="false">Gastos aparte</button>
     <button role="tab" data-tab="stock" aria-selected="false">Stock</button>
     <button role="tab" data-tab="ganancias" aria-selected="false">Ganancias</button>
   </nav>
@@ -229,7 +229,7 @@ details.general .body{padding:0 18px 18px}
     <details class="general" id="backup">
       <summary>Copia de seguridad</summary>
       <div class="body">
-        <p class="hint">Tus datos (productos, pedidos, gastos y stock) quedan guardados en este navegador. Para no perderlos si borrás el historial o cambiás de celu, descargá una copia de vez en cuando. Después la podés cargar acá o en otro dispositivo.</p>
+        <p class="hint">Tus datos (productos, pedidos y stock) quedan guardados en este navegador. Para no perderlos si borrás el historial o cambiás de celu, descargá una copia de vez en cuando. Después la podés cargar acá o en otro dispositivo.</p>
         <div class="backup">
           <button data-act="export">Descargar copia</button>
           <label class="btn">Cargar copia<input type="file" id="import-file" accept=".json,application/json"></label>
@@ -252,13 +252,6 @@ details.general .body{padding:0 18px 18px}
     <datalist id="prod-list"></datalist>
   </section>
 
-  <section class="view" id="v-gastos" hidden>
-    <div class="panel">
-      <div id="gastos"></div>
-      <button class="add" data-act="new-gasto">+ Agregar gasto</button>
-      <div class="gtot"><span>Total gastado</span><span id="gtot">$ 0</span></div>
-    </div>
-  </section>
 
   <section class="view" id="v-stock" hidden>
     <div class="toolbar">
@@ -311,7 +304,6 @@ details.general .body{padding:0 18px 18px}
   }
   function seedGastos(){ // primera vez: los gastos de arranque que ya están en marcha, sin montos
     if(state.stock===null) state.stock=[newStock('Stickers','Packaging','u'),newStock('Papel para packaging','Packaging','u'),newStock('Folletos','Packaging','u')];
-    if(state.gastos===null) state.gastos=[newGasto('Stickers para los panes dulces','Stickers y etiquetas'),newGasto('Papel para packaging','Packaging'),newGasto('Folletos','Folletos e imprenta')];
   }
   let state=blank();
   const DRAFT=KEY+'-borrador', STAMP=KEY+'-guardado', TAB='cleos-pestana';
@@ -343,14 +335,15 @@ details.general .body{padding:0 18px 18px}
     if(!(comprado>0)) return 0;
     return (parseNum(it.precio)||0)/comprado*(parseNum(it.usoCant)||0)*uu.f;
   }
+  const packCosto=k=>{const comp=parseNum(k.compra)||0;return comp>0?(parseNum(k.pago)||0)/comp*(parseNum(k.cant)||0):0;}; // por unidad de producto
   function calc(p){
     const c=state.config, rinde=(parseNum(p.rinde)||0)>0?parseNum(p.rinde):1;
-    const ing=sum(p.items.map(itemCosto));
+    const ing=sum(p.items.map(itemCosto)), pk=sum((p.pack||[]).map(packCosto))*rinde;
     const mo=(parseNum(p.horas)||0)*(parseNum(c.valorHora)||0);
     const va=parseNum(p.otros)||0;
     const fi=(parseNum(c.produccion)||0)>0?(parseNum(c.fijosMes)||0)/parseNum(c.produccion)*rinde:0;
-    const total=ing+mo+va+fi, cu=total/rinde, pu=cu*(1+(parseNum(p.ganancia)||0)/100);
-    return {rinde,ing,mo,va,fi,total,cu,pu,gan:pu-cu};
+    const total=ing+pk+mo+va+fi, cu=total/rinde, pu=cu*(1+(parseNum(p.ganancia)||0)/100);
+    return {rinde,ing,pk,mo,va,fi,total,cu,pu,gan:pu-cu};
   }
   const cur=()=>state.productos[state.sel];
   const prodByName=n=>{n=String(n||'').trim().toLowerCase();return n?state.productos.find(p=>String(p.nombre).trim().toLowerCase()===n):null};
@@ -442,9 +435,8 @@ details.general .body{padding:0 18px 18px}
   const VIEWS={
     costos:['Costos y precios','Elegí un producto y cargá sus ingredientes: cuánto comprás, cuánto te sale y cuánto usás. El precio de venta se calcula solo.'],
     pedidos:['Pedidos','Anotá cada pedido: quién lo pidió, para cuándo, qué lleva y cuánto te pagaron. Marcalo como entregado cuando sale.'],
-    gastos:['Gastos aparte','Lo que comprás para arrancar y vender, fuera de las recetas: stickers, papel para packaging, folletos, herramientas.'],
     stock:['Stock','Cargá en Tengo cuánto tenés de cada cosa. Cuando marcás un pedido como entregado, se descuenta solo: ingredientes de la receta y packaging. Poné un mínimo y te avisa cuando hay que reponer.'],
-    ganancias:['Ganancias','Cuánto vendiste, cuánto cobraste y cuánto te quedó, sacando lo que cuesta hacer cada producto y los gastos aparte.']
+    ganancias:['Ganancias','Cuánto vendiste, cuánto cobraste y cuánto te quedó, sacando lo que cuesta hacer cada producto (ingredientes, packaging y lo demás).']
   };
   let tab='costos';
   try{const t=localStorage.getItem(TAB);if(VIEWS[t])tab=t;}catch(e){}
@@ -455,7 +447,6 @@ details.general .body{padding:0 18px 18px}
     document.getElementById('v-title').textContent=VIEWS[t][0];
     document.getElementById('v-sub').textContent=VIEWS[t][1];
     if(t==='pedidos') renderPedidos();
-    if(t==='gastos') renderGastos();
     if(t==='stock') renderStock();
     if(t==='ganancias') renderGanancias();
   }
@@ -500,7 +491,7 @@ details.general .body{padding:0 18px 18px}
   }
   function ticketHTML(p){
     const c=calc(p), st=state.config;
-    const parts=[['Ingredientes',c.ing,'var(--seg1)'],['Mano de obra',c.mo,'var(--seg2)'],['Packaging y otros',c.va,'var(--seg3)'],['Gastos del mes',c.fi,'var(--seg4)']];
+    const parts=[['Ingredientes',c.ing,'var(--seg1)'],['Mano de obra',c.mo,'var(--seg2)'],['Packaging y otros',c.pk+c.va,'var(--seg3)'],['Gastos del mes',c.fi,'var(--seg4)']];
     const bar=c.total>0?parts.filter(x=>x[1]>0).map(x=>`<i style="width:${(x[1]/c.total*100).toFixed(2)}%;background:${x[2]}"></i>`).join(''):'';
     let notes='';
     if(parseNum(p.horas)>0&&!(parseNum(st.valorHora)>0)) notes+='<p class="note">Para sumar tu trabajo, cargá cuánto vale tu hora en Gastos generales.</p>';
@@ -516,7 +507,16 @@ details.general .body{padding:0 18px 18px}
         <dt>Te cuesta cada unidad</dt><dd><b>${$m(c.cu)}</b></dd>
       </dl>${notes}`;
   }
-  let confirmClear=false;
+  function packText(k){
+    if(!(parseNum(k.compra)>0)||!(parseNum(k.pago)>0)) return '<span style="color:var(--muted)">Falta cuánto compraste y pagaste</span>';
+    return `Por unidad: <b>${$m(packCosto(k))}</b>`;
+  }
+  function gastosViejosHTML(){ // lo que quedó cargado en la vieja pestaña Gastos aparte
+    const gs=(state.gastos||[]).filter(g=>parseNum(g.monto)>0); if(!gs.length) return '';
+    return `<div class="oldg"><b>Lo que tenías en Gastos aparte</b> (pasalo acá arriba y borrá esta lista): ${gs.map(g=>`${esc(g.concepto)||'Sin nombre'} ${$0(parseNum(g.monto))}`).join(' · ')}
+      <button class="plain" data-act="old-gastos-ok">${confirmOld?'Tocá de nuevo para borrar la lista':'Ya lo pasé, borrar la lista'}</button></div>`;
+  }
+  let confirmClear=false, confirmOld=false;
   function renderProducto(){
     const p=cur(), i=state.sel;
     document.getElementById('producto').innerHTML=`
@@ -527,12 +527,16 @@ details.general .body{padding:0 18px 18px}
         <div id="items">${p.items.map(itemHTML).join('')||'<p class="empty">Todavía no hay ingredientes. Tocá Agregar ingrediente para cargar el primero.</p>'}</div>
         <button class="add" data-act="add-item">Agregar ingrediente</button>
         <h3>Packaging de cada unidad</h3>
-        <p class="hint">Lo que lleva cada unidad cuando la entregás: sticker, papel, folleto. Al marcar un pedido como entregado se descuenta del Stock, junto con los ingredientes.</p>
+        <p class="hint">Lo que lleva cada unidad: sticker, papel, folleto. Poné cuántos compraste y cuánto pagaste, y se suma al costo. Ejemplo: compré 100 stickers, pagué $8.000, lleva 1: son $80 por pan. Al entregar un pedido también se descuenta del Stock.</p>
+        ${gastosViejosHTML()}
         <datalist id="stock-list">${state.stock.filter(x=>x.tipo!=='Ingredientes'&&String(x.nombre).trim()).map(x=>`<option value="${esc(x.nombre)}">`).join('')}</datalist>
         <div id="packs">${p.pack.map(k=>`<div class="packrow" data-pack="${esc(k.id)}">
           <label class="field"><span>Qué lleva</span><input list="stock-list" data-k="nombre" value="${esc(k.nombre)}" placeholder="Ej: Stickers"></label>
-          <label class="field"><span>Cant. por unidad</span><input inputmode="decimal" data-k="cant" value="${show(k.cant)}" placeholder="1"></label>
+          <label class="field c-por"><span>Lleva c/u</span><input inputmode="decimal" data-k="cant" value="${show(k.cant)}" placeholder="1"></label>
+          <label class="field c-com"><span>Compré</span><input inputmode="decimal" data-k="compra" value="${show(k.compra)}" placeholder="Ej: 100"></label>
+          <label class="field money c-pag"><span>Pagué</span><input inputmode="decimal" data-k="pago" value="${show(k.pago)}" placeholder="0"></label>
           <button class="del" data-act="del-pack" aria-label="Quitar ${esc(k.nombre)||'packaging'}">×</button>
+          <div class="cost" data-pcost>${packText(k)}</div>
         </div>`).join('')}</div>
         ${!p.pack.length&&state.stock.some(x=>x.tipo==='Packaging'&&String(x.nombre).trim())?`<button class="add" data-act="pack-all">+ 1 de cada packaging (${state.stock.filter(x=>x.tipo==='Packaging'&&String(x.nombre).trim()).map(x=>esc(x.nombre)).join(', ')})</button>`:''}
         <button class="add" data-act="add-pack">Agregar packaging</button>
@@ -540,10 +544,10 @@ details.general .body{padding:0 18px 18px}
         <div class="grid4" style="margin-top:10px">
           <label class="field"><span>Rinde (unidades)</span><input inputmode="decimal" data-p="rinde" data-t="num" value="${show(p.rinde)}" placeholder="1"></label>
           <label class="field"><span>Horas de trabajo</span><input inputmode="decimal" data-p="horas" data-t="num" value="${show(p.horas)}" placeholder="0"></label>
-          <label class="field money"><span>Packaging y otros</span><input inputmode="decimal" data-p="otros" data-t="num" value="${show(p.otros)}" placeholder="0"></label>
+          <label class="field money"><span>Otros de la tanda</span><input inputmode="decimal" data-p="otros" data-t="num" value="${show(p.otros)}" placeholder="0"></label>
           <label class="field"><span>Ganancia (%)</span><input inputmode="decimal" data-p="ganancia" data-t="num" value="${show(p.ganancia)}" placeholder="50"></label>
         </div>
-        <p class="hint" style="margin-top:8px">Packaging y otros: lo que gastás cada vez que hacés la tanda (cajitas, etiquetas, gas). La ganancia se suma sobre el costo: si te cuesta $1.000 y ponés 50%, lo vendés a $1.500.</p>
+        <p class="hint" style="margin-top:8px">Otros de la tanda: lo que gastás cada vez que la hacés y no está arriba (gas, papel manteca, moldes descartables). La ganancia se suma sobre el costo: si te cuesta $1.000 y ponés 50%, lo vendés a $1.500.</p>
         <div class="ticket" id="ticket">${ticketHTML(p)}</div>
         <button class="plain" data-act="clear">${confirmClear?'Tocá de nuevo para borrar este producto':'Borrar este producto'}</button>
       </div>`;
@@ -588,7 +592,6 @@ details.general .body{padding:0 18px 18px}
         <label class="field"><span>Cliente</span><input data-pf="cliente" value="${esc(p.cliente)}" placeholder="Nombre o @usuario"></label>
         <label class="field"><span>Para el</span><input type="date" data-pf="fecha" value="${esc(p.fecha)}"></label>
         <button class="state${p.entregado?' on':''}" data-act="toggle-ent" aria-pressed="${p.entregado}">${p.entregado?'✓ Entregado':'Pendiente'}</button>
-        <button class="del" data-act="del-ped" aria-label="Borrar pedido">${confirmPed===p.id?'?':'×'}</button>
       </div>
       <div class="lines">${p.items.map(lineHTML).join('')}</div>
       <button class="add" data-act="add-line">+ Producto</button>
@@ -600,8 +603,10 @@ details.general .body{padding:0 18px 18px}
       </div>
       <label class="field ped-notes"><span>Notas</span><input data-pf="notas" value="${esc(p.notas)}" placeholder="Sin TACC, envío a…, retira el…"></label>
       ${descHTML(p)}
+      <button class="plain ped-del" data-act="del-ped">${confirmPed===p.id?delMsg(p):'Eliminar pedido'}</button>
     </div>`;
   }
+  const delMsg=p=>p.entregado&&p.desc&&p.desc.length?'¿Seguro? Tocá de nuevo para eliminarlo (lo descontado vuelve al stock)':'¿Seguro? Tocá de nuevo para eliminarlo';
   function renderPedidos(){
     document.getElementById('prod-list').innerHTML=state.productos.filter(p=>String(p.nombre).trim()).map(p=>`<option value="${esc(p.nombre)}">`).join('');
     document.querySelectorAll('#ped-filter button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===pedFilter));
@@ -617,20 +622,6 @@ details.general .body{padding:0 18px 18px}
     el.querySelector('[data-pago]').innerHTML=pagoHTML(p);
   }
 
-  /* dibujo: gastos */
-  let confirmGasto=null;
-  function renderGastos(){
-    const gs=[...state.gastos];
-    document.getElementById('gastos').innerHTML=gs.length?gs.map(g=>`<div class="gasto" data-gasto="${esc(g.id)}">
-      <label class="field c-fec"><span>Fecha</span><input type="date" data-gf="fecha" value="${esc(g.fecha)}"></label>
-      <label class="field c-con"><span>Qué compraste</span><input data-gf="concepto" value="${esc(g.concepto)}" placeholder="Ej: rollo de papel kraft"></label>
-      <label class="field c-cat"><span>Tipo</span><select data-gf="cat">${CATS.map(c=>`<option ${c===g.cat?'selected':''}>${c}</option>`).join('')}</select></label>
-      <label class="field money c-mon"><span>Cuánto pagaste</span><input inputmode="decimal" data-gf="monto" value="${show(g.monto)}" placeholder="0"></label>
-      <button class="del" data-act="del-gasto" aria-label="Borrar gasto">${confirmGasto===g.id?'?':'×'}</button>
-    </div>`).join(''):'<p class="empty">Todavía no cargaste gastos.</p>';
-    refreshGastos();
-  }
-  const refreshGastos=()=>{const e=document.getElementById('gtot');if(e)e.textContent=$0(sum(state.gastos.map(g=>g.monto)));};
 
   /* dibujo: stock */
   let stockFilter='all', confirmStock=null;
@@ -673,28 +664,28 @@ details.general .body{padding:0 18px 18px}
   const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
   let periodo=null;
   function renderGanancias(){
-    const months=[...new Set([...state.pedidos.map(p=>String(p.fecha||'').slice(0,7)),...state.gastos.map(g=>String(g.fecha||'').slice(0,7))].filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+    const months=[...new Set([...state.pedidos.map(p=>String(p.fecha||'').slice(0,7))].filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().reverse();
     const nowM=today().slice(0,7);
     if(periodo===null) periodo=months.includes(nowM)?nowM:'all';
     if(periodo!=='all'&&!months.includes(periodo)) periodo='all';
     document.getElementById('periodo').innerHTML=`<option value="all">Desde el principio</option>`+months.map(m=>`<option value="${m}" ${m===periodo?'selected':''}>${MES[+m.slice(5)-1]} ${m.slice(0,4)}</option>`).join('');
     document.getElementById('periodo').value=periodo;
     const inP=f=>periodo==='all'||String(f||'').slice(0,7)===periodo;
-    const peds=state.pedidos.filter(p=>inP(p.fecha)), gs=state.gastos.filter(g=>inP(g.fecha));
+    const peds=state.pedidos.filter(p=>inP(p.fecha));
     let unid=0,vendido=0,costo=0,sinCosto=new Set(); const by={};
     for(const p of peds) for(const it of p.items){
       const c=parseNum(it.cant)||0, v=c*(parseNum(it.precio)||0); if(!c&&!v) continue;
       unid+=c; vendido+=v;
       const pr=prodByName(it.nombre), k=String(it.nombre||'Sin nombre').trim()||'Sin nombre';
-      if(pr&&pr.items.length) costo+=c*calc(pr).cu; else sinCosto.add(k);
+      if(pr&&(pr.items.length||pr.pack.length)) costo+=c*calc(pr).cu; else sinCosto.add(k);
       by[k]=by[k]||{u:0,v:0}; by[k].u+=c; by[k].v+=v;
     }
-    const cobrado=sum(peds.map(p=>p.cobrado)), porCobrar=Math.max(0,vendido-cobrado), gastos=sum(gs.map(g=>g.monto));
-    const gan=vendido-costo-gastos;
+    const cobrado=sum(peds.map(p=>p.cobrado)), porCobrar=Math.max(0,vendido-cobrado);
+    const gan=vendido-costo;
     const rows=Object.entries(by).sort((a,b)=>b[1].v-a[1].v), max=rows.length?rows[0][1].v||1:1;
     const nP=peds.length, nE=peds.filter(p=>p.entregado).length;
     const out=document.getElementById('ganancias');
-    if(!nP&&!gs.some(g=>parseNum(g.monto)>0)){out.innerHTML='<div class="panel"><p class="empty" style="margin:0">Todavía no hay pedidos ni gastos en este período. Cuando anotes pedidos en Pedidos, acá vas a ver cuánto vendiste y cuánto te quedó.</p></div>';return;}
+    if(!nP){out.innerHTML='<div class="panel"><p class="empty" style="margin:0">Todavía no hay pedidos en este período. Cuando anotes pedidos en Pedidos, acá vas a ver cuánto vendiste y cuánto te quedó.</p></div>';return;}
     out.innerHTML=`
       <div class="kpis">
         <div class="kpi"><b>${esc(String(unid).replace('.',','))}</b><span>unidades vendidas<br>${nP} pedido${nP===1?'':'s'}</span></div>
@@ -705,8 +696,7 @@ details.general .body{padding:0 18px 18px}
       <div class="panel res">
         <dl>
           <dt>Vendido</dt><dd>${$0(vendido)}</dd>
-          <dt>Lo que cuesta hacer lo vendido</dt><dd>− ${$0(costo)}</dd>
-          <dt>Gastos aparte (stickers, packaging, folletos…)</dt><dd>− ${$0(gastos)}</dd>
+          <dt>Lo que cuesta hacer lo vendido (ingredientes, packaging y lo demás)</dt><dd>− ${$0(costo)}</dd>
           <dt class="t">Ganancia</dt><dd class="t">${$0(gan)}</dd>
         </dl>
         ${sinCosto.size?`<p class="note">Sin costo cargado: ${[...sinCosto].map(esc).join(', ')}. Para que cuenten, el nombre del producto en el pedido tiene que ser igual al de Costos y precios, y ese producto tiene que tener ingredientes cargados.</p>`:''}
@@ -738,8 +728,6 @@ details.general .body{padding:0 18px 18px}
     }
     const sk=el.closest&&el.closest('[data-stock]');
     if(sk&&el.dataset.sf){const x=state.stock.find(y=>y.id===sk.dataset.stock); if(x){x[el.dataset.sf]=v;return 'stock';}return null;}
-    const g=el.closest&&el.closest('[data-gasto]');
-    if(g&&el.dataset.gf){const x=state.gastos.find(y=>y.id===g.dataset.gasto); if(x){x[el.dataset.gf]=v;return 'gasto';}return null;}
     const p=cur();
     if(el.dataset.p){p[el.dataset.p]=v;return 'p';}
     if(el.dataset.c){state.config[el.dataset.c]=v;return 'c';}
@@ -751,9 +739,8 @@ details.general .body{padding:0 18px 18px}
   }
   function after(f,el){
     if(f==='ped'){refreshPed(el.closest('[data-ped]').dataset.ped);return;}
-    if(f==='gasto'){refreshGastos();return;}
     if(f==='stock'){refreshStock(el.closest('[data-stock]').dataset.stock);return;}
-    if(f==='pack') return;
+    if(f==='pack'){const pk=el.closest('[data-pack]'),k=cur().pack.find(x=>x.id===pk.dataset.pack);if(k)pk.querySelector('[data-pcost]').innerHTML=packText(k);refresh();return;}
     refresh();
   }
   document.addEventListener('input',e=>{const el=e.target;if(el.tagName==='SELECT'||el.id==='periodo')return; const f=apply(el); if(f){save();after(f,el);}});
@@ -766,6 +753,12 @@ details.general .body{padding:0 18px 18px}
         const it=ped&&ped.items.find(x=>x.id===el.closest('[data-line]').dataset.line);
         const pr=it&&prodByName(it.nombre);
         if(pr&&!(parseNum(it.precio)>0)&&pr.items.length){it.precio=String(Math.round(calc(pr).pu));el.closest('[data-line]').querySelector('[data-lf="precio"]').value=show(it.precio);save();refreshPed(ped.id);}
+        return;
+      }
+      const pkb=el.closest&&el.closest('[data-pack]');
+      if(pkb&&el.dataset.k==='nombre'){
+        const k=cur().pack.find(x=>x.id===pkb.dataset.pack), n=norm(k&&k.nombre);
+        if(k&&n&&!(parseNum(k.pago)>0)){for(const p of state.productos) for(const o of p.pack) if(o!==k&&norm(o.nombre)===n&&parseNum(o.pago)>0){k.compra=o.compra;k.pago=o.pago;renderProducto();save();refresh();return;}}
         return;
       }
       const box=el.closest&&el.closest('[data-item]');
@@ -803,8 +796,8 @@ details.general .body{padding:0 18px 18px}
     if(a==='toggle-ent'&&ped){ped.entregado=!ped.entregado;if(ped.entregado)descontar(ped);else devolver(ped);renderPedidos();save();return;}
     if(a==='cobrar-todo'&&ped){ped.cobrado=String(pedTotal(ped));renderPedidos();save();return;}
     if(a==='del-ped'&&ped){
-      if(confirmPed!==ped.id){confirmPed=ped.id;b.textContent='?';b.setAttribute('aria-label','Tocá de nuevo para borrar');setTimeout(()=>{if(confirmPed===ped.id){confirmPed=null;if(b.isConnected){b.textContent='×';b.setAttribute('aria-label','Borrar pedido');}}},4000);return;}
-      confirmPed=null;state.pedidos=state.pedidos.filter(x=>x!==ped);renderPedidos();save();return;
+      if(confirmPed!==ped.id){confirmPed=ped.id;b.textContent=delMsg(ped);setTimeout(()=>{if(confirmPed===ped.id){confirmPed=null;if(b.isConnected)b.textContent='Eliminar pedido';}},5000);return;}
+      confirmPed=null;if(ped.entregado)devolver(ped);state.pedidos=state.pedidos.filter(x=>x!==ped);renderPedidos();save();return;
     }
     const skEl=b.closest('[data-stock]'), sk=skEl&&state.stock.find(x=>x.id===skEl.dataset.stock);
     if((a==='st-plus'||a==='st-minus')&&sk){
@@ -823,13 +816,6 @@ details.general .body{padding:0 18px 18px}
       document.getElementById('stock-msg').textContent=n?`Agregué ${n} ingrediente${n===1?'':'s'} de tus recetas. Completá cuánto tenés.`:'Ya están todos los ingredientes de tus recetas (o todavía no cargaste ninguno en Costos y precios).';
       if(n){stockFilter='all';renderStock();save();} return;
     }
-    if(a==='new-gasto'){const g=newGasto();state.gastos.push(g);renderGastos();save();
-      const f=document.querySelector(`[data-gasto="${g.id}"] [data-gf="concepto"]`);if(f)f.focus();return;}
-    if(a==='del-gasto'){
-      const id=b.closest('[data-gasto]').dataset.gasto;
-      if(confirmGasto!==id){confirmGasto=id;b.textContent='?';b.setAttribute('aria-label','Tocá de nuevo para borrar');setTimeout(()=>{if(confirmGasto===id){confirmGasto=null;if(b.isConnected){b.textContent='×';b.setAttribute('aria-label','Borrar gasto');}}},4000);return;}
-      confirmGasto=null;state.gastos=state.gastos.filter(x=>x.id!==id);renderGastos();save();return;
-    }
     const p=cur();
     if(a==='sel'){state.sel=Number(b.dataset.i);confirmClear=false;renderPicker();renderProducto();return;}
     if(a==='save'){commit();return;}
@@ -839,10 +825,15 @@ details.general .body{padding:0 18px 18px}
       p.items.push(it);renderProducto();save();refresh();
       const f=document.querySelector(`[data-item="${it.id}"] [data-f="nombre"]`); if(f)f.focus(); return;
     }
-    if(a==='add-pack'){const k={id:uid(),nombre:'',cant:'1'};p.pack.push(k);renderProducto();save();
+    if(a==='add-pack'){const k={id:uid(),nombre:'',cant:'1',compra:'',pago:''};p.pack.push(k);renderProducto();save();
       const f=document.querySelector(`[data-pack="${k.id}"] [data-k="nombre"]`);if(f)f.focus();return;}
-    if(a==='pack-all'){for(const x of state.stock) if(x.tipo==='Packaging'&&String(x.nombre).trim()) p.pack.push({id:uid(),nombre:x.nombre,cant:'1'});renderProducto();save();return;}
-    if(a==='del-pack'){const id=b.closest('[data-pack]').dataset.pack;p.pack=p.pack.filter(x=>x.id!==id);renderProducto();save();return;}
+    if(a==='pack-all'){for(const x of state.stock) if(x.tipo==='Packaging'&&String(x.nombre).trim()){
+        let o=null;for(const q of state.productos) for(const k of q.pack) if(!o&&norm(k.nombre)===norm(x.nombre)&&parseNum(k.pago)>0) o=k;
+        p.pack.push({id:uid(),nombre:x.nombre,cant:'1',compra:o?o.compra:'',pago:o?o.pago:''});}
+      renderProducto();save();refresh();return;}
+    if(a==='old-gastos-ok'){if(!confirmOld){confirmOld=true;b.textContent='Tocá de nuevo para borrar la lista';setTimeout(()=>{confirmOld=false;if(b.isConnected)b.textContent='Ya lo pasé, borrar la lista';},4000);return;}
+      confirmOld=false;state.gastos=(state.gastos||[]).filter(g=>!(parseNum(g.monto)>0));renderProducto();save();return;}
+    if(a==='del-pack'){const id=b.closest('[data-pack]').dataset.pack;p.pack=p.pack.filter(x=>x.id!==id);renderProducto();save();refresh();return;}
     if(a==='del-item'){const id=b.closest('[data-item]').dataset.item;p.items=p.items.filter(x=>x.id!==id);renderProducto();save();refresh();return;}
     if(a==='clear'){
       if(!confirmClear){confirmClear=true;b.textContent='Tocá de nuevo para borrar este producto';
