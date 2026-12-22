@@ -162,6 +162,7 @@ details.general .body{padding:0 18px 18px}
 .pick-t{font-weight:700;color:var(--accent);font-size:1.05rem}
 .pick-row{margin-top:12px}
 .pick-row>span{display:block;font-weight:600;font-size:.92rem;margin-bottom:6px}
+.nube-link{width:100%;margin-top:10px;font:inherit;font-size:.8em;padding:8px;border:1px solid #e6d6c8;border-radius:10px;background:#fff;color:inherit}
 .gustos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 @media (max-width:420px){.gustos{grid-template-columns:1fr 1fr}}
 .pick-ok{margin:12px 0 0;font-weight:600;color:var(--good)}
@@ -271,6 +272,10 @@ details.general .body{padding:0 18px 18px}
       <summary>Precios de venta y gastos generales</summary>
       <div class="body" id="general-body"></div>
     </details>
+    <details class="general" id="compartir">
+      <summary>Compartir con otro celu</summary>
+      <div class="body" id="nube-body"></div>
+    </details>
     <details class="general" id="backup">
       <summary>Copia de seguridad</summary>
       <div class="body">
@@ -332,14 +337,13 @@ details.general .body{padding:0 18px 18px}
   const sum=a=>a.reduce((t,x)=>t+(parseNum(x)||0),0);
   const pad=n=>String(n).padStart(2,'0');
   const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
-  const GUSTOS=['Frutos secos','Corazón de dulce de leche','Corazón Bon o Bon','Chip de chocolate','Corazón de Nutella','Chip de choco y naranja'];
   const TAMS=['100','500','900'];
-  const newProd=()=>({id:uid(),nombre:'',tipo:'',gusto:'',rindeG:'',rinde:1,horas:0,otros:0,ganancia:50,items:[],pack:[]});
+  const newProd=()=>({id:uid(),nombre:'',tipo:'con',gusto:'',rindeG:'',rinde:1,horas:0,otros:0,ganancia:50,items:[],pack:[]});
   const newPed=()=>({id:uid(),cliente:'',fecha:today(),entregado:false,prio:'normal',sinTacc:false,cobrado:'',notas:'',items:[]});
   const newGasto=(concepto='',cat='Otros')=>({id:uid(),fecha:today(),concepto,cat,monto:''});
   const STIPOS=['Ingredientes','Packaging','Productos listos','Otros'];
   const newStock=(nombre='',tipo='Ingredientes',uni='kg')=>({id:uid(),nombre,tipo,cant:'',uni,min:''});
-  const blank=()=>({sel:0,config:{valorHora:0,fijosMes:0,produccion:0,pcon100:'3200',pcon500:'12500',pcon900:'20800',psin100:'3200',psin500:'12500',psin900:'20800'},productos:[newProd()],pedidos:[],gastos:null,stock:null});
+  const blank=()=>({sel:0,config:{valorHora:0,fijosMes:0,produccion:0,pcon100:'3200',pcon500:'12500',pcon900:'20800',psin100:'3200',psin500:'12500',psin900:'20800'},productos:[newProd()],pedidos:[],gastos:null,stock:null,borrados:[]});
   function normalize(s){
     const b=blank(); s=s||{};
     const ps=Array.isArray(s.productos)?s.productos.filter(p=>p&&(String(p.nombre||'').trim()||(Array.isArray(p.items)&&p.items.length))):[];
@@ -347,8 +351,8 @@ details.general .body{padding:0 18px 18px}
     const peds=Array.isArray(s.pedidos)?s.pedidos.filter(p=>p&&p.id).map(p=>Object.assign(newPed(),p,{items:Array.isArray(p.items)?p.items.filter(Boolean).map(i=>Object.assign({id:uid(),nombre:'',cant:1,precio:''},i)):[]})):[];
     const gs=Array.isArray(s.gastos)?s.gastos.filter(g=>g&&g.id).map(g=>Object.assign(newGasto(),g)):null;
     return {sel:Math.min(ps.length-1,Math.max(0,Number(s.sel)||0)),config:Object.assign(b.config,s.config||{}),
-      productos:ps.map(p=>Object.assign(newProd(),p,{items:Array.isArray(p.items)?p.items.filter(it=>it&&U[it.compraUni]&&U[it.usoUni]):[],pack:Array.isArray(p.pack)?p.pack.filter(k=>k&&k.id):[]})),
-      seedStock:Number(s.seedStock)||0,pedidos:peds,gastos:gs,stock:Array.isArray(s.stock)?s.stock.filter(x=>x&&x.id).map(x=>Object.assign(newStock(),x,{cant:/^0\.\d+$/.test(String(x.cant))?String(x.cant).replace('.',','):x.cant,uni:U[x.uni]?x.uni:'u',tipo:STIPOS.includes(x.tipo)?x.tipo:'Otros'})):null};
+      productos:ps.map(p=>Object.assign(newProd(),p,{nombre:String(p.nombre||'').trim()||String(p.gusto||''),gusto:'',items:Array.isArray(p.items)?p.items.filter(it=>it&&U[it.compraUni]&&U[it.usoUni]):[],pack:Array.isArray(p.pack)?p.pack.filter(k=>k&&k.id):[]})),
+      seedStock:Number(s.seedStock)||0,borrados:Array.isArray(s.borrados)?s.borrados.filter(x=>typeof x==='string').slice(-500):[],pedidos:peds,gastos:gs,stock:Array.isArray(s.stock)?s.stock.filter(x=>x&&x.id).map(x=>Object.assign(newStock(),x,{cant:/^0\.\d+$/.test(String(x.cant))?String(x.cant).replace('.',','):x.cant,uni:U[x.uni]?x.uni:'u',tipo:STIPOS.includes(x.tipo)?x.tipo:'Otros'})):null};
   }
   // nombres que una versión anterior precargaba en Stock: si siguen vacíos, se sacan
   const PRECARGADOS=['Harina 0000','Premezcla sin TACC','Manteca','Azúcar','Huevos','Levadura','Leche','Miel','Esencia de vainilla','Agua de azahar','Naranja (ralladura)','Sal',
@@ -415,11 +419,13 @@ details.general .body{padding:0 18px 18px}
     return base*(parseNum(g)||0)/parseNum(p.rindeG)+packTam(p,g)+fijoUnidad();
   }
   const precioVenta=(tipo,g)=>parseNum(state.config['p'+(tipo==='sin'?'sin':'con')+g])||0;
-  const prodNombre=(p,i)=>p.gusto?p.gusto+(p.tipo==='sin'?' · sin TACC':''):(String(p.nombre).trim()||'Receta '+((i??state.productos.indexOf(p))+1));
-  const recetaDe=(tipo,gusto)=>state.productos.find(p=>norm(p.gusto)===norm(gusto)&&(p.tipo||'con')===(tipo||'con'));
-  const lineaNombre=it=>`Pan dulce ${it.tam} g ${it.gusto}${it.tipo==='sin'?' sin TACC':''}`;
+  const prodNombre=(p,i)=>String(p.nombre).trim()||'Receta '+((i??state.productos.indexOf(p))+1);
+  const recetaLinea=it=>state.productos.find(p=>p.id===it.rid)||state.productos.find(p=>norm(p.nombre)===norm(it.gusto)&&(p.tipo||'con')===(it.tipo||'con'));
+  const esLineaReceta=it=>!!(it.tam&&(it.rid||it.gusto));
+  const lineaTitulo=it=>{const pr=recetaLinea(it);return pr?prodNombre(pr):String(it.gusto||'');};
+  const lineaNombre=it=>`${lineaTitulo(it)} ${it.tam} g${it.tipo==='sin'&&!/sin\s*tacc/i.test(lineaTitulo(it))?' sin TACC':''}`;
   function lineCosto(it){ // costo por unidad de una línea de pedido, o null si falta la receta
-    if(it.tam&&it.gusto){const pr=recetaDe(it.tipo,it.gusto);return pr&&esPorPeso(pr)&&pr.items.length?costoTam(pr,it.tam):null;}
+    if(esLineaReceta(it)){const pr=recetaLinea(it);return pr&&esPorPeso(pr)&&pr.items.length?costoTam(pr,it.tam):null;}
     const pr=prodByName(it.nombre); return pr&&(pr.items.length||pr.pack.length)?calc(pr).cu:null;
   }
   const cur=()=>state.productos[state.sel];
@@ -440,10 +446,10 @@ details.general .body{padding:0 18px 18px}
     };
     for(const it of ped.items){
       const c=parseNum(it.cant)||0; if(!(c>0)||!String(it.nombre).trim()) continue;
-      if(it.tam&&it.gusto){ // pan dulce elegido con botones: receta de ese gusto, en proporción al tamaño
-        const pr=recetaDe(it.tipo,it.gusto), quien=it.gusto+(it.tipo==='sin'?' sin TACC':'');
+      if(esLineaReceta(it)){ // elegido con botones: su receta, en proporción al tamaño
+        const pr=recetaLinea(it), quien=lineaTitulo(it)||'este producto';
         if(!pr||!pr.items.length){faltan.add('la receta de '+quien);continue;}
-        if(!esPorPeso(pr)){faltan.add('cuánto rinde la receta de '+quien);continue;}
+        if(!esPorPeso(pr)){faltan.add('los gramos que salen en la receta de '+quien);continue;}
         const f=parseNum(it.tam)*c/parseNum(pr.rindeG);
         for(const ing of pr.items) add(ing.nombre,(parseNum(ing.usoCant)||0)*U[ing.usoUni].f*f,U[ing.usoUni].fam);
         for(const k of pr.pack) if(!k.tam||k.tam===String(it.tam)) add(k.nombre,(parseNum(k.cant)||0)*c,null);
@@ -477,7 +483,7 @@ details.general .body{padding:0 18px 18px}
       const corto=d.n<d.pidio?` (te faltaron ${show(r3(d.pidio-d.n))}${UCORTA[s.uni]?' '+UCORTA[s.uni]:''})`:'';
       return `${show(d.n)}${UCORTA[s.uni]?' '+UCORTA[s.uni]:''} ${esc(s.nombre)}${corto}`;}).filter(Boolean);
     let h=parts.length?`<p class="note desc"><b>Se descontó del stock:</b> ${parts.join(' · ')}</p>`:'';
-    if(p.faltan&&p.faltan.length) h+=`<p class="note desc">No se descontó: ${p.faltan.map(esc).join(', ')}. Si es un ingrediente, cargalo en Stock con el mismo nombre que en la receta; si es una receta, cargala en Costos y precios.</p>`;
+    if(p.faltan&&p.faltan.length) h+=`<p class="note desc">No se descontó: ${p.faltan.map(esc).join(', ')}. Si es un ingrediente, cargalo en Stock con el mismo nombre que en la receta; si es una receta, completala en Costos y precios.</p>`;
     return h;
   }
 
@@ -492,8 +498,9 @@ details.general .body{padding:0 18px 18px}
     bar.classList.toggle('dirty',dirty||saving); bar.classList.toggle('err',failed);
     if(saving){btn.disabled=true;btn.textContent='Guardando…';st.innerHTML='Guardando…';return;}
     btn.disabled=!dirty; btn.textContent=dirty?'Guardar':'Guardado ✓';
-    if(failed) st.innerHTML='No se pudo guardar<small>Probá de nuevo en un momento.</small>';
-    else if(dirty) st.innerHTML='Tenés cambios sin guardar<small>Tocá Guardar para no perderlos.</small>';
+    if(failed) st.innerHTML=nube?'No se pudo compartir<small>Revisá internet y tocá Guardar.</small>':'No se pudo guardar<small>Probá de nuevo en un momento.</small>';
+    else if(dirty) st.innerHTML=nube?'Guardando…<small>Se guarda solo en un momento.</small>':'Tenés cambios sin guardar<small>Tocá Guardar para no perderlos.</small>';
+    else if(nube) st.innerHTML='✓ Guardado y compartido'+(lastSaved?'<small>Lo ven todos los celus · '+hora(lastSaved)+'</small>':'<small>Lo ven todos los celus</small>');
     else st.innerHTML='✓ Todo guardado'+(lastSaved?'<small>Última vez a las '+hora(lastSaved)+'</small>':'');
   }
   let draftT;
@@ -501,6 +508,79 @@ details.general .body{padding:0 18px 18px}
     dirty=true;paintSave();
     clearTimeout(draftT);
     draftT=setTimeout(()=>{try{localStorage.setItem(DRAFT,JSON.stringify(state));}catch(e){}},300);
+    if(nube){clearTimeout(autoT);autoT=setTimeout(()=>{if(dirty)commit();},1500);}
+  }
+  let autoT;
+  /* compartir entre celus: los datos viven en una planilla de Google */
+  const NUBE=KEY+'-nube', NVER=NUBE+'-ver', NBASE=NUBE+'-base';
+  const nubeOk=u=>/^https:\/\/script\.google(usercontent)?\.com\/macros\/s\/[\w-]+\/exec$/.test(String(u||'').trim());
+  let nube=''; try{nube=localStorage.getItem(NUBE)||'';}catch(e){}
+  try{const q=new URLSearchParams(location.search).get('nube'); if(nubeOk(q)){nube=q.trim();localStorage.setItem(NUBE,nube);} if(q!=null) history.replaceState(null,'',location.pathname+location.hash);}catch(e){}
+  if(!nubeOk(nube)) nube='';
+  let nubeVer=0, nubeBase=null, tirando=false;
+  try{nubeVer=Number(localStorage.getItem(NVER))||0; const b=localStorage.getItem(NBASE); nubeBase=b?JSON.parse(b):null;}catch(e){}
+  const vacio=p=>!String(p.nombre||'').trim()&&!(p.items||[]).length&&!(p.pack||[]).length;
+  function mezclar(base,loc,rem){
+    // junta lo de los dos celus: cada cosa (receta, pedido, stock) queda con el último cambio
+    const borr=new Set([...(loc.borrados||[]),...(rem.borrados||[])]);
+    const J=x=>JSON.stringify(x);
+    const col=k=>{
+      const B=new Map(((base&&base[k])||[]).map(x=>[x.id,x])), L=new Map((loc[k]||[]).map(x=>[x.id,x])), R=new Map((rem[k]||[]).map(x=>[x.id,x]));
+      const out=[];
+      for(const id of new Set([...R.keys(),...L.keys()])){
+        if(borr.has(id)) continue;
+        const l=L.get(id), r=R.get(id), b=B.get(id);
+        if(l&&r) out.push(b&&J(l)===J(b)?r:(b?l:r));
+        else if(l){ if(!b&&!(k==='productos'&&vacio(l))) out.push(l); }
+        else if(r){ if(!b) out.push(r); }
+      }
+      return out;
+    };
+    const m=Object.assign({},rem);
+    m.productos=col('productos'); m.pedidos=col('pedidos'); m.stock=col('stock');
+    if(Array.isArray(rem.gastos)||Array.isArray(loc.gastos)) m.gastos=col('gastos');
+    m.config=base&&J(loc.config)!==J(base.config)?loc.config:rem.config;
+    m.borrados=[...borr].slice(-500);
+    const selId=(loc.productos[loc.sel]||{}).id; m.sel=Math.max(0,m.productos.findIndex(p=>p.id===selId));
+    return m;
+  }
+  function guardarBase(v,d){nubeVer=v;nubeBase=JSON.parse(JSON.stringify(d));try{localStorage.setItem(NVER,String(v));localStorage.setItem(NBASE,JSON.stringify(d));}catch(e){}}
+  async function pedirNube(op){
+    const r=await fetch(nube,op||{cache:'no-store'}); if(!r.ok) throw new Error('http '+r.status);
+    return r.json();
+  }
+  async function subirNube(){
+    for(let i=0;i<3;i++){
+      const enviado=JSON.parse(JSON.stringify(state));
+      const r=await pedirNube({method:'POST',body:JSON.stringify({base:nubeVer,data:enviado})});
+      if(r.ok){guardarBase(r.version,enviado);lastSaved=new Date(r.savedAt||Date.now());return true;}
+      // otro celu guardó antes: juntamos y probamos de nuevo
+      if(r.data){state=normalize(mezclar(nubeBase,state,r.data));seedGastos();renderAll();}
+      nubeVer=Number(r.version)||0; nubeBase=r.data||null;
+    }
+    return false;
+  }
+  async function traerNube(){
+    if(!nube||tirando||saving) return;
+    tirando=true;
+    try{
+      const r=await pedirNube();
+      if(!r||!r.version){ if(state.productos.some(p=>!vacio(p))||state.pedidos.length||(state.stock||[]).length) commit(); return; }
+      if(r.version===nubeVer) return;
+      if(saving) return;
+      const enfoque=document.activeElement&&document.activeElement.matches('input,textarea,select')?document.activeElement:null;
+      if(enfoque&&!dirty) return; // está escribiendo: esperamos al próximo turno
+      if(dirty){state=normalize(mezclar(nubeBase,state,r.data));seedGastos();nubeVer=r.version;nubeBase=r.data;renderAll();commit();}
+      else{
+        const local=state;
+        state=normalize(nubeBase?mezclar(nubeBase,local,r.data):(nubeVer===0?mezclar(null,local,r.data):r.data));seedGastos();
+        guardarBase(r.version,r.data);
+        try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}
+        lastSaved=r.savedAt?new Date(r.savedAt):lastSaved; renderAll(); paintSave();
+        if(JSON.stringify(state.productos)!==JSON.stringify(normalize(r.data).productos)||JSON.stringify(state.pedidos)!==JSON.stringify(normalize(r.data).pedidos)) commit();
+      }
+    }catch(e){}
+    finally{tirando=false;}
   }
   async function commit(){
     if(saving) return;
@@ -510,6 +590,7 @@ details.general .body{padding:0 18px 18px}
     const now=Date.now();
     try{localStorage.setItem(KEY,JSON.stringify(state));localStorage.setItem(STAMP,String(now));localStorage.removeItem(DRAFT);}catch(e){}
     if(docRef){try{await docRef.set({v:2,data:JSON.parse(JSON.stringify(state)),savedAt:Date.now()});}catch(e){ok=false;}}
+    if(nube){try{ok=await subirNube();}catch(e){ok=false;}}
     saving=false;
     if(ok){dirty=false;lastSaved=new Date(now);} else failed=true;
     paintSave();
@@ -541,7 +622,7 @@ details.general .body{padding:0 18px 18px}
   function renderPicker(){
     document.getElementById('picker').innerHTML=state.productos.map((p,i)=>{
       const has=p.items.length>0;
-      const s=!has?'Sin ingredientes':esPorPeso(p)?'100 g te cuesta '+$0(costoTam(p,100)):p.gusto?'Falta cuánto rinde':'Precio: '+$m(calc(p).pu);
+      const s=(p.tipo==='sin'?'Sin TACC · ':'Con TACC · ')+(!has?'sin ingredientes':esPorPeso(p)?'100 g cuesta '+$0(costoTam(p,100)):'faltan los gramos');
       return `<button role="tab" aria-selected="${i===state.sel}" data-act="sel" data-i="${i}" class="${p.tipo==='sin'?'stp':''}">
         <span class="n">${esc(prodNombre(p,i))}</span>
         <span class="s">${s}</span></button>`;
@@ -577,6 +658,7 @@ details.general .body{padding:0 18px 18px}
     </div>`;
   }
   function ticketHTML(p){
+    if(!esPorPeso(p)) return '<div class="label">Cuánto te cuesta cada tamaño</div><p class="note" style="margin-top:6px">Completá el paso 3 (cuántos gramos salen) y acá vas a ver cuánto te cuesta y cuánto ganás en 100, 500 y 900 g.</p>';
     if(esPorPeso(p)){
       const gan=parseNum(p.ganancia)||0;
       return `<div class="label">Cuánto te cuesta cada pan dulce y cuánto ganás</div>
@@ -624,24 +706,22 @@ details.general .body{padding:0 18px 18px}
           <button class="opt" data-act="set-tipo" data-v="con" aria-pressed="${p.tipo!=='sin'}">Con TACC</button>
           <button class="opt st" data-act="set-tipo" data-v="sin" aria-pressed="${p.tipo==='sin'}">Sin TACC</button>
         </div>
-        <h3>2. ¿De qué gusto es?</h3>
-        <div class="gustos">${GUSTOS.map(g=>`<button class="opt" data-act="set-gusto" data-v="${esc(g)}" aria-pressed="${norm(p.gusto)===norm(g)}">${esc(g)}</button>`).join('')}
-          <button class="opt" data-act="set-gusto" data-v="" aria-pressed="${!p.gusto}">Otra cosa</button></div>
-        ${p.gusto?'':`<label class="field" style="margin-top:10px"><span>¿Qué es?</span><input data-p="nombre" value="${esc(p.nombre)}" placeholder="Ej: budín de limón"></label>`}
-        ${p.gusto?`<h3>3. ¿Cuánto pan dulce sale con esta receta?</h3>
-        <p class="hint">Pesá toda la masa que te sale. Ejemplo: si con esta receta hacés 2 panes de 900 g, poné 1800.</p>
-        <label class="field grams"><span>Gramos que salen</span><input inputmode="decimal" data-p="rindeG" data-t="num" value="${show(p.rindeG)}" placeholder="Ej: 1800"></label>`:''}
-        <h3>${p.gusto?'4. ':''}Ingredientes</h3>
+        <h3>2. ¿Cómo se llama?</h3>
+        <label class="field"><span>Nombre</span><input data-p="nombre" value="${esc(p.nombre)}" placeholder="Ej: Pan dulce de frutos secos"></label>
+        <h3>3. ¿Cuántos gramos salen con esta receta?</h3>
+        <p class="hint">Pesá toda la masa que te sale. Ejemplo: si con esta receta hacés 2 panes de 900 g, poné 1800. Con esto se calcula cuánto usa cada tamaño.</p>
+        <label class="field grams"><span>Gramos que salen</span><input inputmode="decimal" data-p="rindeG" data-t="num" value="${show(p.rindeG)}" placeholder="Ej: 1800"></label>
+        <h3>4. Ingredientes</h3>
         <p class="hint">Completá cuánto comprás y cuánto te sale. Ejemplo: compro 1 kg de premezcla, me sale $3.000, uso 250 g.</p>
         <div id="items">${p.items.map(itemHTML).join('')||'<p class="empty">Todavía no hay ingredientes. Tocá Agregar ingrediente para cargar el primero.</p>'}</div>
         <button class="add" data-act="add-item">Agregar ingrediente</button>
-        <h3>${p.gusto?'5. ':''}Packaging de cada pan</h3>
-        <p class="hint">Lo que lleva cada pan: sticker, molde, papel. Poné cuántos compraste y cuánto pagaste, y se suma al costo. Ejemplo: compré 100 stickers, pagué $8.000, lleva 1: son $80 por pan.${p.gusto?' Si algo es solo para un tamaño (como el molde), elegí el tamaño.':''}</p>
+        <h3>5. Packaging de cada uno</h3>
+        <p class="hint">Lo que lleva cada uno: sticker, molde, papel. Poné cuántos compraste y cuánto pagaste, y se suma al costo. Ejemplo: compré 100 stickers, pagué $8.000, lleva 1: son $80 por pan. Si algo es solo para un tamaño (como el molde), elegí el tamaño.</p>
         ${gastosViejosHTML()}
         <datalist id="stock-list">${state.stock.filter(x=>x.tipo!=='Ingredientes'&&String(x.nombre).trim()).map(x=>`<option value="${esc(x.nombre)}">`).join('')}</datalist>
-        <div id="packs">${p.pack.map(k=>`<div class="packrow${p.gusto?' tm':''}" data-pack="${esc(k.id)}">
+        <div id="packs">${p.pack.map(k=>`<div class="packrow tm" data-pack="${esc(k.id)}">
           <label class="field"><span>Qué lleva</span><input list="stock-list" data-k="nombre" value="${esc(k.nombre)}" placeholder="Ej: Stickers"></label>
-          ${p.gusto?`<label class="field c-tam"><span>Para</span><select data-k="tam"><option value="" ${!k.tam?'selected':''}>Todos los tamaños</option>${TAMS.map(g=>`<option value="${g}" ${k.tam===g?'selected':''}>Solo ${g} g</option>`).join('')}</select></label>`:''}
+          <label class="field c-tam"><span>Para</span><select data-k="tam"><option value="" ${!k.tam?'selected':''}>Todos los tamaños</option>${TAMS.map(g=>`<option value="${g}" ${k.tam===g?'selected':''}>Solo ${g} g</option>`).join('')}</select></label>
           <label class="field c-por"><span>Lleva c/u</span><input inputmode="decimal" data-k="cant" value="${show(k.cant)}" placeholder="1"></label>
           <label class="field c-com"><span>Compré</span><input inputmode="decimal" data-k="compra" value="${show(k.compra)}" placeholder="Ej: 100"></label>
           <label class="field money c-pag"><span>Pagué</span><input inputmode="decimal" data-k="pago" value="${show(k.pago)}" placeholder="0"></label>
@@ -649,9 +729,8 @@ details.general .body{padding:0 18px 18px}
           <div class="cost" data-pcost>${packText(k)}</div>
         </div>`).join('')}</div>
         <button class="add" data-act="add-pack">Agregar packaging</button>
-        <h3>${p.gusto?'6. ':''}Para cerrar el precio</h3>
+        <h3>6. Para cerrar el precio</h3>
         <div class="grid4" style="margin-top:10px">
-          ${p.gusto?'':`<label class="field"><span>Rinde (unidades)</span><input inputmode="decimal" data-p="rinde" data-t="num" value="${show(p.rinde)}" placeholder="1"></label>`}
           <label class="field"><span>Horas de trabajo</span><input inputmode="decimal" data-p="horas" data-t="num" value="${show(p.horas)}" placeholder="0"></label>
           <label class="field money"><span>Otros de la tanda</span><input inputmode="decimal" data-p="otros" data-t="num" value="${show(p.otros)}" placeholder="0"></label>
           <label class="field"><span>Ganancia (%)</span><input inputmode="decimal" data-p="ganancia" data-t="num" value="${show(p.ganancia)}" placeholder="50"></label>
@@ -691,24 +770,25 @@ details.general .body{padding:0 18px 18px}
   const pick={}; // elección en curso de cada pedido: {tipo, tam, msg}
   function pickHTML(p){
     const k=pick[p.id]||(pick[p.id]={tipo:'con',tam:'',msg:''});
+    const recs=state.productos.filter(r=>(r.tipo||'con')===k.tipo&&String(r.nombre).trim());
     return `<div class="pick">
-      <div class="pick-t">Sumar un pan dulce</div>
+      <div class="pick-t">Sumar al pedido</div>
       <div class="pick-row"><span>1. ¿Con o sin TACC?</span><div class="opts">
         <button class="opt" data-act="pk-tipo" data-v="con" aria-pressed="${k.tipo==='con'}">Con TACC</button>
         <button class="opt st" data-act="pk-tipo" data-v="sin" aria-pressed="${k.tipo==='sin'}">Sin TACC</button></div></div>
       <div class="pick-row"><span>2. ¿De qué tamaño?</span><div class="opts">${TAMS.map(g=>`<button class="opt" data-act="pk-tam" data-v="${g}" aria-pressed="${k.tam===g}">${g} g</button>`).join('')}</div></div>
-      <div class="pick-row"><span>3. ${k.tam?'Tocá el gusto y se suma al pedido':'Elegí el tamaño y después el gusto'}</span><div class="gustos">${GUSTOS.map(g=>`<button class="opt gusto" data-act="pk-gusto" data-v="${esc(g)}" ${k.tam?'':'disabled'}>${esc(g)}</button>`).join('')}</div></div>
+      <div class="pick-row"><span>3. ${k.tam?'Tocá el producto y se suma al pedido':'Elegí el tamaño y después el producto'}</span>${recs.length?`<div class="gustos">${recs.map(r=>`<button class="opt gusto" data-act="pk-gusto" data-v="${esc(r.id)}" ${k.tam?'':'disabled'}>${esc(prodNombre(r))}</button>`).join('')}</div>`:`<p class="empty" style="margin:0">Todavía no cargaste recetas ${k.tipo==='sin'?'sin TACC':'con TACC'}. Cargalas en Costos y precios y aparecen acá.</p>`}</div>
       ${k.msg?`<p class="pick-ok" role="status">✓ ${esc(k.msg)}</p>`:''}
-      <button class="plain otro" data-act="add-line">+ Otra cosa que no es pan dulce</button>
+      <button class="plain otro" data-act="add-line">+ Otra cosa que no tiene receta</button>
     </div>`;
   }
   function lineHTML(it){
-    if(it.tam&&it.gusto) return `<div class="line pl" data-line="${esc(it.id)}">
-      <div class="pl-name"><b>${esc(it.gusto)}</b><span>Pan dulce ${esc(it.tam)} g</span>${it.tipo==='sin'?'<span class="chip tag-st">Sin TACC</span>':''}</div>
+    if(esLineaReceta(it)) return `<div class="line pl" data-line="${esc(it.id)}">
+      <div class="pl-name"><b>${esc(lineaTitulo(it))}</b><span>${esc(it.tam)} g</span>${it.tipo==='sin'?'<span class="chip tag-st">Sin TACC</span>':''}</div>
       <div class="field c-cant"><span>Cantidad</span><div class="qty"><button type="button" data-act="ln-minus" aria-label="Uno menos">−</button><input inputmode="decimal" data-lf="cant" value="${show(it.cant)}" aria-label="Cantidad"><button type="button" data-act="ln-plus" aria-label="Uno más">+</button></div></div>
       <label class="field money c-pre"><span>Precio c/u</span><input inputmode="decimal" data-lf="precio" value="${show(it.precio)}" placeholder="0"></label>
       <div class="sub" data-sub>${$0((parseNum(it.cant)||0)*(parseNum(it.precio)||0))}</div>
-      <button class="del" data-act="del-line" aria-label="Quitar ${esc(it.gusto)}">×</button>
+      <button class="del" data-act="del-line" aria-label="Quitar ${esc(lineaTitulo(it))}">×</button>
     </div>`;
     return `<div class="line" data-line="${esc(it.id)}">
       <label class="field"><span>Producto</span><input list="prod-list" data-lf="nombre" value="${esc(it.nombre)}" placeholder="Ej: pan dulce 900 g"></label>
@@ -857,7 +937,7 @@ details.general .body{padding:0 18px 18px}
           <dt>Lo que cuesta hacer lo vendido (ingredientes, packaging y lo demás)</dt><dd>− ${$0(costo)}</dd>
           <dt class="t">Ganancia</dt><dd class="t">${$0(gan)}</dd>
         </dl>
-        ${sinCosto.size?`<p class="note">Sin costo cargado: ${[...sinCosto].map(esc).join(', ')}. Para que cuenten, cargá la receta de ese gusto en Costos y precios, con sus ingredientes y cuántos gramos rinde.</p>`:''}
+        ${sinCosto.size?`<p class="note">Sin costo cargado: ${[...sinCosto].map(esc).join(', ')}. Para que cuenten, completá esa receta en Costos y precios: ingredientes y cuántos gramos salen.</p>`:''}
         <p class="note">${nE} de ${nP} pedido${nP===1?'':'s'} entregado${nP===1?'':'s'}. El costo de cada producto sale de Costos y precios.</p>
       </div>
       ${rows.length?`<h2>Qué se vendió</h2><div class="panel rows">${rows.map(([k,r])=>`<div class="prow"><div class="nm">${esc(k)}<small>${esc(String(r.u).replace('.',','))} u.</small></div><div class="track"><i style="width:${(r.v/max*100).toFixed(1)}%"></i></div><div class="v">${$0(r.v)}</div></div>`).join('')}</div>`:''}`;
@@ -958,10 +1038,11 @@ details.general .body{padding:0 18px 18px}
       if(a==='pk-tipo') k.tipo=b.dataset.v;
       if(a==='pk-tam') k.tam=b.dataset.v;
       if(a==='pk-gusto'&&k.tam){
-        const g=b.dataset.v; let it=ped.items.find(x=>x.gusto===g&&x.tam===k.tam&&(x.tipo||'con')===k.tipo);
+        const pr=state.productos.find(x=>x.id===b.dataset.v); if(!pr) return;
+        let it=ped.items.find(x=>x.rid===pr.id&&x.tam===k.tam);
         if(it) it.cant=String((parseNum(it.cant)||0)+1);
-        else{it={id:uid(),tipo:k.tipo,tam:k.tam,gusto:g,cant:'1',precio:String(precioVenta(k.tipo,k.tam)||'')};it.nombre=lineaNombre(it);ped.items.push(it);}
-        k.msg=`Sumado: ${g}, ${k.tam} g${k.tipo==='sin'?', sin TACC':''}${parseNum(it.cant)>1?' (ya van '+show(it.cant)+')':''}`;
+        else{it={id:uid(),rid:pr.id,tipo:pr.tipo||'con',tam:k.tam,gusto:prodNombre(pr),cant:'1',precio:String(precioVenta(pr.tipo,k.tam)||'')};it.nombre=lineaNombre(it);ped.items.push(it);}
+        k.msg=`Sumado: ${prodNombre(pr)}, ${k.tam} g${parseNum(it.cant)>1?' (ya van '+show(it.cant)+')':''}`;
         save();
       }
       const y=b.getBoundingClientRect().top; renderPedidos();
@@ -978,7 +1059,7 @@ details.general .body{padding:0 18px 18px}
     if(a==='cobrar-todo'&&ped){ped.cobrado=String(pedTotal(ped));renderPedidos();save();return;}
     if(a==='del-ped'&&ped){
       if(confirmPed!==ped.id){confirmPed=ped.id;b.textContent=delMsg(ped);setTimeout(()=>{if(confirmPed===ped.id){confirmPed=null;if(b.isConnected)b.textContent='Eliminar pedido';}},5000);return;}
-      confirmPed=null;if(ped.entregado)devolver(ped);state.pedidos=state.pedidos.filter(x=>x!==ped);renderPedidos();save();return;
+      confirmPed=null;if(ped.entregado)devolver(ped);state.borrados.push(ped.id);state.pedidos=state.pedidos.filter(x=>x!==ped);renderPedidos();save();return;
     }
     const skEl=b.closest('[data-stock]'), sk=skEl&&state.stock.find(x=>x.id===skEl.dataset.stock);
     if((a==='st-plus'||a==='st-minus')&&sk){
@@ -989,7 +1070,7 @@ details.general .body{padding:0 18px 18px}
       const f=document.querySelector(`[data-stock="${x.id}"] [data-sf="nombre"]`);if(f)f.focus();return;}
     if(a==='del-stock'&&sk){
       if(confirmStock!==sk.id){confirmStock=sk.id;b.textContent='?';b.setAttribute('aria-label','Tocá de nuevo para borrar');setTimeout(()=>{if(confirmStock===sk.id){confirmStock=null;if(b.isConnected){b.textContent='×';b.setAttribute('aria-label','Borrar');}}},4000);return;}
-      confirmStock=null;state.stock=state.stock.filter(x=>x!==sk);renderStock();save();return;
+      confirmStock=null;state.borrados.push(sk.id);state.stock=state.stock.filter(x=>x!==sk);renderStock();save();return;
     }
     if(a==='stock-from-recipes'){
       const have=new Set(state.stock.map(x=>String(x.nombre).trim().toLowerCase()));let n=0;
@@ -1007,17 +1088,36 @@ details.general .body{padding:0 18px 18px}
       const f=document.querySelector(`[data-item="${it.id}"] [data-f="nombre"]`); if(f)f.focus(); return;
     }
     if(a==='set-tipo'){p.tipo=b.dataset.v;renderProducto();renderPicker();save();return;}
-    if(a==='set-gusto'){p.gusto=b.dataset.v;renderProducto();renderPicker();save();return;}
     if(a==='add-pack'){const k={id:uid(),nombre:'',cant:'1',compra:'',pago:''};p.pack.push(k);renderProducto();save();
       const f=document.querySelector(`[data-pack="${k.id}"] [data-k="nombre"]`);if(f)f.focus();return;}
     if(a==='old-gastos-ok'){if(!confirmOld){confirmOld=true;b.textContent='Tocá de nuevo para borrar la lista';setTimeout(()=>{confirmOld=false;if(b.isConnected)b.textContent='Ya lo pasé, borrar la lista';},4000);return;}
       confirmOld=false;state.gastos=(state.gastos||[]).filter(g=>!(parseNum(g.monto)>0));renderProducto();save();return;}
     if(a==='del-pack'){const id=b.closest('[data-pack]').dataset.pack;p.pack=p.pack.filter(x=>x.id!==id);renderProducto();save();refresh();return;}
     if(a==='del-item'){const id=b.closest('[data-item]').dataset.item;p.items=p.items.filter(x=>x.id!==id);renderProducto();save();refresh();return;}
+    if(a==='nube-conectar'){
+      const u=String(document.getElementById('nube-url').value||'').trim(), msg=document.getElementById('nube-msg');
+      if(!nubeOk(u)){msg.textContent='Ese link no es el de la planilla. Tiene que empezar con https://script.google.com y terminar en /exec.';return;}
+      msg.textContent='Conectando…';
+      nube=u; nubeVer=0; nubeBase=null;
+      pedirNube().then(()=>{localStorage.setItem(NUBE,u);renderNube();traerNube().then(()=>{if(!nubeVer)commit();});})
+        .catch(()=>{nube='';msg.textContent='No pude conectarme a la planilla. Revisá el link y que esté publicada para "Cualquier persona".';});
+      return;
+    }
+    if(a==='nube-copiar'){
+      const inp=document.querySelector('.nube-link'), msg=document.getElementById('nube-msg');
+      (navigator.clipboard?navigator.clipboard.writeText(inp.value):Promise.reject()).then(()=>{msg.textContent='Link copiado. Mandáselo por WhatsApp.';})
+        .catch(()=>{inp.select();msg.textContent='Mantené apretado el link de arriba y copialo.';});
+      return;
+    }
+    if(a==='nube-salir'){
+      if(b.dataset.ok!=='1'){b.dataset.ok='1';b.textContent='Tocá de nuevo para desconectar';setTimeout(()=>{if(b.isConnected){b.dataset.ok='';b.textContent='Desconectar este celu';}},4000);return;}
+      try{localStorage.removeItem(NUBE);localStorage.removeItem(NVER);localStorage.removeItem(NBASE);}catch(e){}
+      nube='';nubeVer=0;nubeBase=null;renderNube();paintSave();return;
+    }
     if(a==='clear'){
       if(!confirmClear){confirmClear=true;b.textContent='Tocá de nuevo para borrar este producto';
         setTimeout(()=>{confirmClear=false;if(b.isConnected)b.textContent='Borrar este producto';},4000);return;}
-      confirmClear=false; state.productos.splice(state.sel,1);
+      confirmClear=false; state.borrados.push(state.productos[state.sel].id); state.productos.splice(state.sel,1);
       if(!state.productos.length) state.productos.push(newProd());
       state.sel=Math.max(0,Math.min(state.sel,state.productos.length-1));
       renderPicker();renderProducto(); save(); return;
@@ -1027,6 +1127,19 @@ details.general .body{padding:0 18px 18px}
   });
 
   /* copia de seguridad */
+  function renderNube(){
+    const el=document.getElementById('nube-body'); if(!el) return;
+    const link=nube?location.origin+location.pathname+'?nube='+encodeURIComponent(nube):'';
+    el.innerHTML=nube?`<p class="hint"><b>✓ Conectado.</b> Todo lo que se carga en este celu y en los otros conectados se guarda en tu planilla de Google, y lo ven todos. Se actualiza solo cada medio minuto.</p>
+      <p class="hint">Para conectar otro celu, mandale este link y que lo abra una vez:</p>
+      <div class="backup"><button data-act="nube-copiar">Copiar link para otro celu</button><button class="plain" data-act="nube-salir">Desconectar este celu</button></div>
+      <input class="nube-link" readonly value="${esc(link)}" aria-label="Link para otro celu">
+      <p class="backup-msg" id="nube-msg" role="status"></p>`
+     :`<p class="hint">Para ver en tu celu lo que se carga en otro (y al revés), los datos se guardan en una planilla de Google. Se arma una sola vez: pegá acá el link que termina en <b>/exec</b>.</p>
+      <label class="field"><span>Link de la planilla</span><input id="nube-url" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec"></label>
+      <div class="backup" style="margin-top:10px"><button data-act="nube-conectar">Conectar</button></div>
+      <p class="backup-msg" id="nube-msg" role="status"></p>`;
+  }
   const bmsg=t=>{document.getElementById('backup-msg').textContent=t;};
   function exportar(){
     try{
@@ -1054,6 +1167,11 @@ details.general .body{padding:0 18px 18px}
   dirty=startDirty; lastSaved=startSaved;
   renderAll(); paintSave();
   if(seededNow&&hadData) save(); // se limpió el stock precargado: que quede para guardar
+  if(nube) traerNube();
+  document.addEventListener('visibilitychange',()=>{if(nube&&!document.hidden)traerNube();});
+  window.addEventListener('focus',()=>{if(nube)traerNube();});
+  setInterval(()=>{if(nube&&!document.hidden&&!dirty)traerNube();},30000);
+  renderNube();
   if(window.claude&&typeof window.claude.use==='function'){
     (async()=>{
       try{
