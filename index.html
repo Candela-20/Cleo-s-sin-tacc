@@ -213,6 +213,13 @@ details.general .body{padding:0 18px 18px}
 .sgroup h2{margin:0 0 8px;font-size:1.1rem}
 .srow{display:grid;grid-template-columns:minmax(0,2fr) auto 124px 110px auto auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
 .srow:last-child{border-bottom:0}
+.prow{display:grid;grid-template-columns:minmax(0,2fr) 90px 120px 130px minmax(0,1fr);gap:8px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
+.prow:last-child{border-bottom:0}
+.prow .usos{font-size:.8em;color:var(--muted);padding-bottom:12px}
+.prow.pk{grid-template-columns:minmax(0,2fr) 110px 130px minmax(0,1fr)}
+@media (max-width:640px){.prow{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.2fr);gap:6px;padding:8px 0}.prow .c-n{grid-column:1/-1}.prow .usos{grid-column:1/-1;padding:0}.prow.pk{grid-template-columns:1fr 1fr}.prow .field>span{font-size:.75em}.prow input,.prow select{min-height:38px;padding:6px 8px}.prow .money input{padding-left:1.7em}.prow .money::before{height:38px;line-height:38px}.locked .prow .c-n input{font-weight:700}}
+.pline{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:9px 0;border-bottom:1px dashed var(--line)}.pline:last-child{border-bottom:0}.pline b{flex:1 1 12em}.pline .pv{font-weight:600;color:var(--accent);white-space:nowrap}.pline small{flex-basis:100%;color:var(--muted)}
+.plist h3{margin:16px 0 4px}.plist h3:first-of-type{margin-top:4px}
 /* anotado: se lee, no se toca hasta tocar Editar */
 .locked input,.locked select{border-color:transparent;background:transparent;-webkit-appearance:none;appearance:none;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);cursor:default;font-weight:500}
 .locked .field:not(.money) input,.locked select{padding-left:0;padding-right:0}
@@ -291,6 +298,10 @@ details.general .body{padding:0 18px 18px}
   <section class="view" id="v-costos">
     <div class="picker" role="tablist" id="picker"></div>
     <div id="producto"></div>
+    <details class="general" id="precios">
+      <summary>Lista de precios: ingredientes y packaging</summary>
+      <div class="body" id="precios-body"></div>
+    </details>
     <details class="general" id="general">
       <summary>Precios de venta y gastos generales</summary>
       <div class="body" id="general-body"></div>
@@ -354,7 +365,7 @@ details.general .body{padding:0 18px 18px}
   const U={kg:{f:1000,fam:'p',base:'g',label:'kg'},g:{f:1,fam:'p',base:'g',label:'g'},l:{f:1000,fam:'v',base:'ml',label:'litros'},ml:{f:1,fam:'v',base:'ml',label:'ml'},u:{f:1,fam:'u',base:'u',label:'unidades'}};
   const FAM={p:['g','kg'],v:['ml','l'],u:['u']};
   const CATS=['Stickers y etiquetas','Packaging','Folletos e imprenta','Insumos y herramientas','Otros'];
-  const norm=n=>String(n||'').trim().toLowerCase();
+  const norm=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toLowerCase(); // sin tildes ni espacios de más
   const uid=()=>Math.random().toString(36).slice(2,10);
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const sum=a=>a.reduce((t,x)=>t+(parseNum(x)||0),0);
@@ -732,7 +743,7 @@ details.general .body{padding:0 18px 18px}
     const p=cur(), i=state.sel, on=edita(p.id,prodVacio(p));
     document.getElementById('producto').innerHTML=`
       <div class="panel ${on?'editing':'locked'}">
-        <div class="edit-bar"><span class="lbl">${on?'Estás editando esta receta':'Para cambiar algo, tocá Editar'}</span>${edBtn(p.id,on,'Editar receta')}</div>
+        <div class="edit-bar"><span class="lbl">${on?'Estás editando esta receta':'Para cambiar algo, tocá Editar'}</span><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${on?'':`<button class="btn-ed" data-act="dup-prod" data-keep title="Copia esta receta para hacer otro gusto">Duplicar</button>`}${edBtn(p.id,on,'Editar receta')}</span></div>
         <h3 style="margin-top:0">1. ¿Es con TACC o sin TACC?</h3>
         <div class="opts">
           <button class="opt" data-act="set-tipo" data-v="con" aria-pressed="${p.tipo!=='sin'}">Con TACC</button>
@@ -744,7 +755,7 @@ details.general .body{padding:0 18px 18px}
         <p class="hint">Pesá toda la masa que te sale. Ejemplo: si con esta receta hacés 2 panes de 900 g, poné 1800. Con esto se calcula cuánto usa cada tamaño.</p>
         <label class="field grams"><span>Gramos que salen</span><input inputmode="decimal" data-p="rindeG" data-t="num" value="${show(p.rindeG)}" placeholder="Ej: 1800"></label>
         <h3>4. Ingredientes</h3>
-        <p class="hint">Completá cuánto comprás y cuánto te sale. Ejemplo: compro 1 kg de premezcla, me sale $3.000, uso 250 g.</p>
+        <p class="hint">Completá cuánto comprás y cuánto te sale. Ejemplo: compro 1 kg de premezcla, me sale $3.000, uso 250 g. Si cambiás el precio de un ingrediente, se cambia también en las otras recetas que lo usan.</p>
         <div id="items">${p.items.map(itemHTML).join('')||'<p class="empty">Todavía no hay ingredientes. Tocá Agregar ingrediente para cargar el primero.</p>'}</div>
         <button class="add" data-act="add-item">Agregar ingrediente</button>
         <h3>5. Packaging de cada uno</h3>
@@ -774,6 +785,66 @@ details.general .body{padding:0 18px 18px}
       </div>`;
     trabar(document.getElementById('producto'));
   }
+  /* lista de precios: cada ingrediente y cada packaging se carga una vez y vale para todas las recetas */
+  const ck=(p,n)=>(p.tipo==='sin'?'sin':'con')+'|'+norm(n); // sin TACC va aparte: sus ingredientes son otros (certificados)
+  function catalogo(){
+    const ing=new Map(), pk=new Map();
+    state.productos.forEach(p=>{
+      p.items.forEach(it=>{if(!norm(it.nombre)) return; const k=ck(p,it.nombre); let c=ing.get(k);
+        if(!c){c={k,nombre:String(it.nombre).trim(),compraCant:it.compraCant,compraUni:it.compraUni,precio:it.precio,recs:new Set(),dif:false};ing.set(k,c);}
+        else if(String(c.precio)!==String(it.precio)||String(c.compraCant)!==String(it.compraCant)||c.compraUni!==it.compraUni) c.dif=true;
+        c.recs.add(prodNombre(p));});
+      p.pack.forEach(x=>{if(!norm(x.nombre)) return; const k=ck(p,x.nombre); let c=pk.get(k);
+        if(!c){c={k,nombre:String(x.nombre).trim(),compra:x.compra,pago:x.pago,recs:new Set(),dif:false};pk.set(k,c);}
+        else if(String(c.pago)!==String(x.pago)||String(c.compra)!==String(x.compra)){c.dif=true; if(!(parseNum(c.pago)>0)&&parseNum(x.pago)>0){c.compra=x.compra;c.pago=x.pago;}}
+        c.recs.add(prodNombre(p));});
+    });
+    const ord=(a,b)=>a.nombre.localeCompare(b.nombre,'es');
+    return {ing:[...ing.values()].sort(ord), pk:[...pk.values()].sort(ord)};
+  }
+  // nombres que parecen lo mismo escrito distinto ("Esencia Vainilla" / "Esencia de Vainilla")
+  const lev=(a,b)=>{const m=a.length,n=b.length;let pr=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const cu=[i];for(let j=1;j<=n;j++)cu[j]=Math.min(pr[j]+1,cu[j-1]+1,pr[j-1]+(a[i-1]===b[j-1]?0:1));pr=cu;}return pr[n];};
+  const llave2=k=>k.split('|')[1].split(' ').filter(w=>!['de','del','la','el','comun','común','x'].includes(w)).join(' ');
+  function parecidos(lista){
+    const g=lista.map((c,i)=>i), raiz=i=>g[i]===i?i:(g[i]=raiz(g[i]));
+    for(let i=0;i<lista.length;i++) for(let j=i+1;j<lista.length;j++){
+      const a=lista[i],b=lista[j]; if(a.k.split('|')[0]!==b.k.split('|')[0]) continue;
+      const x=llave2(a.k), y=llave2(b.k); if(Math.min(x.length,y.length)<5) continue;
+      if(x===y||lev(x,y)<=Math.max(2,Math.floor(Math.max(x.length,y.length)*0.12))) g[raiz(j)]=raiz(i);
+    }
+    const m=new Map(); lista.forEach((c,i)=>{const r=raiz(i); if(!m.has(r)) m.set(r,[]); m.get(r).push(c);});
+    return [...m.values()].filter(x=>x.length>1).map(x=>x.sort((a,b)=>b.recs.size-a.recs.size));
+  }
+  const usosTxt=c=>{const n=c.recs.size;return `En ${n} receta${n===1?'':'s'}${c.dif?' · <b style="color:var(--accent)">tenía precios distintos</b>':''}`;};
+  function renderPrecios(){
+    const el=document.getElementById('precios-body'); if(!el) return;
+    const {ing,pk}=catalogo(), on=editando.has('precios');
+    el.innerHTML=`<div class="${on?'editing':'locked'} plist" style="border-radius:14px;padding:${on?'10px':'0'}">
+      <div class="edit-bar"><span class="lbl">${on?'Lo que cambies acá se cambia en todas las recetas':'Cada precio se carga una sola vez y vale para todas las recetas. Para cambiarlo, tocá Editar.'}</span>${edBtn('precios',on,'Editar precios')}</div>
+      ${parecidos(ing).map(gr=>`<div class="oldg" style="margin:6px 0">Parece que es lo mismo escrito distinto: <b>${gr.map(c=>esc(c.nombre)).join('</b>, <b>')}</b>.
+        <button class="btn-ed" data-act="juntar" data-keys="${esc(gr.map(c=>c.k).join('\n'))}" data-keep style="margin-top:8px">Juntar como "${esc(gr[0].nombre)}"</button></div>`).join('')}
+      ${!ing.length&&!pk.length?'<p class="empty">Todavía no hay ingredientes. Aparecen solos cuando los cargás en una receta.</p>':''}
+      ${[['con','Ingredientes con TACC'],['sin','Ingredientes sin TACC']].map(([tp,tit])=>{const xs=ing.filter(c=>c.k.startsWith(tp+'|'));return xs.length?`<h3>${tit}</h3>${xs.map(c=>!on?`<div class="pline"><b>${esc(c.nombre)}</b><span class="pv">${show(c.compraCant)||'—'} ${U[c.compraUni]?U[c.compraUni].label:''} · ${parseNum(c.precio)>0?$0(parseNum(c.precio)):'sin precio'}</span><small>${usosTxt(c)}</small></div>`:`<div class="prow" data-cat="${esc(c.k)}">
+        <label class="field c-n"><span>Ingrediente</span><input data-cf="nombre" value="${esc(c.nombre)}"></label>
+        <label class="field"><span>Compro</span><input inputmode="decimal" data-cf="compraCant" value="${show(c.compraCant)}" placeholder="1"></label>
+        <label class="field"><span>Unidad</span>${unitSel('compraUni',c.compraUni).replace('data-f=','data-cf=')}</label>
+        <label class="field money"><span>Me sale</span><input inputmode="decimal" data-cf="precio" value="${show(c.precio)}" placeholder="0"></label>
+        <div class="usos" title="${esc([...c.recs].join(', '))}">${usosTxt(c)}</div></div>`).join('')}`:'';}).join('')}
+      ${pk.length?`<h3>Packaging</h3>${pk.map(c=>!on?`<div class="pline"><b>${esc(c.nombre)}</b><span class="pv">${parseNum(c.compra)>0?show(c.compra)+' por ':''}${parseNum(c.pago)>0?$0(parseNum(c.pago)):'sin precio'}</span><small>${usosTxt(c)}</small></div>`:`<div class="prow pk" data-catp="${esc(c.k)}">
+        <label class="field c-n"><span>Qué</span><input data-cpf="nombre" value="${esc(c.nombre)}"></label>
+        <label class="field"><span>Compré</span><input inputmode="decimal" data-cpf="compra" value="${show(c.compra)}" placeholder="Ej: 100"></label>
+        <label class="field money"><span>Pagué</span><input inputmode="decimal" data-cpf="pago" value="${show(c.pago)}" placeholder="0"></label>
+        <div class="usos" title="${esc([...c.recs].join(', '))}">${usosTxt(c)}</div></div>`).join('')}`:''}
+      ${on?`<p class="hint">Si un mismo ingrediente quedó escrito de dos formas (por ejemplo "Harina 0000" y "Harina común 0000"), escribile el mismo nombre a los dos y se juntan en uno.</p><button class="btn-ed ok listo-fin" data-act="listo" data-id="precios" data-keep>✓ Listo, guardar precios</button>`:''}
+    </div>`;
+    trabar(el);
+  }
+  function catSet(k,f,v){ // cambia ese dato en todas las recetas que usan el ingrediente
+    for(const p of state.productos) for(const it of p.items) if(ck(p,it.nombre)===k){
+      it[f]=v; if(f==='compraUni'&&U[it.usoUni]&&U[it.compraUni]&&U[it.usoUni].fam!==U[it.compraUni].fam) it.usoUni=U[it.compraUni].base;
+    }
+  }
+  function catPSet(k,f,v){for(const p of state.productos) for(const x of p.pack) if(ck(p,x.nombre)===k) x[f]=v;}
   function renderGeneral(){
     const c=state.config;
     document.getElementById('general-body').innerHTML=`
@@ -797,6 +868,7 @@ details.general .body{padding:0 18px 18px}
     });
     const t=document.getElementById('ticket'); if(t) t.innerHTML=ticketHTML(p);
     renderPicker();
+    if(!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#precios'))) renderPrecios();
   }
 
   /* dibujo: pedidos */
@@ -982,7 +1054,7 @@ details.general .body{padding:0 18px 18px}
       ${rows.length?`<h2>Qué se vendió</h2><div class="panel rows">${rows.map(([k,r])=>`<div class="prow"><div class="nm">${esc(k)}<small>${esc(String(r.u).replace('.',','))} u.</small></div><div class="track"><i style="width:${(r.v/max*100).toFixed(1)}%"></i></div><div class="v">${$0(r.v)}</div></div>`).join('')}</div>`:''}`;
   }
 
-  function renderAll(){renderPicker();renderProducto();renderGeneral();setTab(tab);}
+  function renderAll(){renderPicker();renderProducto();renderPrecios();renderGeneral();setTab(tab);}
 
   function precioConocido(nombre,except){
     const n=nombre.trim().toLowerCase();
@@ -1005,16 +1077,21 @@ details.general .body{padding:0 18px 18px}
     }
     const sk=el.closest&&el.closest('[data-stock]');
     if(sk&&el.dataset.sf){const x=state.stock.find(y=>y.id===sk.dataset.stock); if(x){x[el.dataset.sf]=v;return 'stock';}return null;}
+    const cat=el.closest&&el.closest('[data-cat]');
+    if(cat&&el.dataset.cf){ if(el.dataset.cf==='nombre') return null; catSet(cat.dataset.cat,el.dataset.cf,v); return 'cat'; }
+    const catp=el.closest&&el.closest('[data-catp]');
+    if(catp&&el.dataset.cpf){ if(el.dataset.cpf==='nombre') return null; catPSet(catp.dataset.catp,el.dataset.cpf,v); return 'cat'; }
     const p=cur();
     if(el.dataset.p){p[el.dataset.p]=v;return 'p';}
     if(el.dataset.c){state.config[el.dataset.c]=v;return 'c';}
     const pk=el.closest&&el.closest('[data-pack]');
-    if(pk&&el.dataset.k){const k=p.pack.find(x=>x.id===pk.dataset.pack); if(k){k[el.dataset.k]=v;return 'pack';}return null;}
+    if(pk&&el.dataset.k){const k=p.pack.find(x=>x.id===pk.dataset.pack); if(k){k[el.dataset.k]=v; if(['compra','pago'].includes(el.dataset.k)&&norm(k.nombre)) catPSet(ck(p,k.nombre),el.dataset.k,v); return 'pack';}return null;}
     const box=el.closest&&el.closest('[data-item]');
-    if(box&&el.dataset.f){const it=p.items.find(x=>x.id===box.dataset.item); if(it){it[el.dataset.f]=v;return el.dataset.f;}}
+    if(box&&el.dataset.f){const it=p.items.find(x=>x.id===box.dataset.item); if(it){it[el.dataset.f]=v; if(['compraCant','compraUni','precio'].includes(el.dataset.f)&&norm(it.nombre)) catSet(ck(p,it.nombre),el.dataset.f,v); return el.dataset.f;}}
     return null;
   }
   function after(f,el){
+    if(f==='cat'){renderProducto();renderPicker();return;}
     if(f==='ped'){if(el.dataset.pf==='prio'){renderPedidos();return;}refreshPed(el.closest('[data-ped]').dataset.ped);return;}
     if(f==='stock'){refreshStock(el.closest('[data-stock]').dataset.stock);return;}
     if(f==='pack'){const pk=el.closest('[data-pack]'),k=cur().pack.find(x=>x.id===pk.dataset.pack);if(k)pk.querySelector('[data-pcost]').innerHTML=packText(k);refresh();return;}
@@ -1025,6 +1102,15 @@ details.general .body{padding:0 18px 18px}
     const el=e.target;
     if(el.id==='periodo'){periodo=el.value;renderGanancias();return;}
     if(el.tagName!=='SELECT'){
+      const cn=el.closest&&el.closest('[data-cat],[data-catp]');
+      if(cn&&(el.dataset.cf==='nombre'||el.dataset.cpf==='nombre')){ // renombrar en todas las recetas (si queda igual a otro, se juntan)
+        const nv=String(el.value).trim(), k=cn.dataset.cat||cn.dataset.catp; if(!nv){renderPrecios();return;}
+        if(cn.dataset.cat){
+          const tp=k.split('|')[0], igual=state.productos.filter(p=>(p.tipo==='sin'?'sin':'con')===tp).flatMap(p=>p.items).find(it=>norm(it.nombre)===norm(nv)&&tp+'|'+norm(it.nombre)!==k);
+          for(const p of state.productos) for(const it of p.items) if(ck(p,it.nombre)===k){it.nombre=nv; if(igual){it.compraCant=igual.compraCant;it.compraUni=igual.compraUni;it.precio=igual.precio; if(U[it.usoUni].fam!==U[it.compraUni].fam)it.usoUni=U[it.compraUni].base;}}
+        } else catPSet(k,'nombre',nv);
+        save(); renderPrecios(); renderProducto(); renderPicker(); return;
+      }
       if(el.dataset.pf==='fecha'){renderPedidos();return;} // reordena por fecha
       if(el.dataset.lf==='nombre'){ // producto elegido en un pedido: completa el precio si está vacío
         const ped=state.pedidos.find(x=>x.id===el.closest('[data-ped]').dataset.ped);
@@ -1122,10 +1208,28 @@ details.general .body{padding:0 18px 18px}
       const id=b.dataset.id;
       if(a==='editar') editando.add(id); else {editando.delete(id); if(dirty) commit();}
       const enPed=state.pedidos.some(x=>x.id===id), enSt=(state.stock||[]).some(x=>x.id===id);
+      if(id==='precios'){renderPrecios(); if(a==='editar'){const f=document.querySelector('#precios-body [data-cf="precio"],#precios-body input'); if(f) f.focus({preventScroll:true});} return;}
       if(enPed) renderPedidos(); else if(enSt) renderStock(); else renderProducto();
       const box=document.querySelector(`[data-ped="${id}"],[data-stock="${id}"]`)||document.getElementById('producto');
       if(a==='listo'){ if(enPed||enSt) box.scrollIntoView({block:'nearest'}); }
       else{ const f=box.querySelector('input:not([type=date])'); if(f) f.focus({preventScroll:true}); }
+      return;
+    }
+    if(a==='juntar'){
+      const ks=b.dataset.keys.split('\n'), dest=ks[0];
+      const modelo=state.productos.flatMap(p=>p.items.filter(it=>ck(p,it.nombre)===dest))[0]; if(!modelo) return;
+      for(const p of state.productos) for(const it of p.items) if(ks.includes(ck(p,it.nombre))){
+        it.nombre=modelo.nombre.trim(); it.compraCant=modelo.compraCant; it.compraUni=modelo.compraUni; it.precio=modelo.precio;
+        if(U[it.usoUni]&&U[it.compraUni]&&U[it.usoUni].fam!==U[it.compraUni].fam) it.usoUni=U[it.compraUni].base;
+      }
+      save(); renderPrecios(); renderProducto(); renderPicker(); return;
+    }
+    if(a==='dup-prod'){
+      const o=cur(), c=JSON.parse(JSON.stringify(o)); c.id=uid(); c.nombre=prodNombre(o)+' (copia)';
+      c.items.forEach(x=>x.id=uid()); c.pack.forEach(x=>x.id=uid());
+      state.productos.splice(state.sel+1,0,c); state.sel++; editando.add(c.id);
+      renderPicker(); renderProducto(); renderPrecios(); save();
+      const f=document.querySelector('#producto [data-p="nombre"]'); if(f){f.focus();f.select();}
       return;
     }
     if(a==='sel'){state.sel=Number(b.dataset.i);confirmClear=false;renderPicker();renderProducto();return;}
