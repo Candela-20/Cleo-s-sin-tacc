@@ -211,8 +211,24 @@ details.general .body{padding:0 18px 18px}
 .alerts{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
 .sgroup{margin-top:18px}
 .sgroup h2{margin:0 0 8px;font-size:1.1rem}
-.srow{display:grid;grid-template-columns:minmax(0,2fr) auto 124px 110px auto 44px;gap:8px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
+.srow{display:grid;grid-template-columns:minmax(0,2fr) auto 124px 110px auto auto;gap:8px;align-items:end;padding:10px 0;border-bottom:1px dashed var(--line)}
 .srow:last-child{border-bottom:0}
+/* anotado: se lee, no se toca hasta tocar Editar */
+.locked input,.locked select{border-color:transparent;background:transparent;-webkit-appearance:none;appearance:none;opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);cursor:default;font-weight:500}
+.locked .field:not(.money) input,.locked select{padding-left:0;padding-right:0}
+.locked input::placeholder{color:transparent;-webkit-text-fill-color:transparent}
+.locked button:not([data-keep]):not(.opt[aria-pressed="true"]){display:none}
+.locked .opt[aria-pressed="true"]{opacity:1;cursor:default}
+.locked .hint,.locked .pick{display:none}
+.locked .qty input{text-align:left;width:auto}
+.btn-ed{flex:none;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:999px;padding:8px 18px;min-height:40px;font:600 15px Poppins,sans-serif;cursor:pointer}
+.btn-ed.ok{background:var(--accent);color:#fff}
+.edit-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-4px 0 12px}
+.edit-bar .lbl{font-size:.85em;color:var(--muted)}
+.editing{box-shadow:0 0 0 2px var(--accent)}
+.listo-fin{display:block;width:100%;margin-top:14px}
+.sact{display:flex;gap:6px;align-items:center;justify-content:flex-end;padding-bottom:2px}
+.srow.editing{box-shadow:none;background:color-mix(in srgb,var(--accent) 7%,transparent);border-radius:12px;padding:10px 8px;margin:4px -8px}
 .qty{display:flex;align-items:center;gap:4px}
 .qty input{width:6em;text-align:center}
 .qty button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:var(--accent);font:600 20px Poppins,sans-serif;cursor:pointer;flex:none}
@@ -225,7 +241,7 @@ details.general .body{padding:0 18px 18px}
 .oldg .plain{display:block;padding-top:6px}
 .note.desc{margin-top:10px}
 .chip.sin{background:#B5371F;color:#FDF2E4}
-@media (max-width:700px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}.srow .c-nom{grid-column:1/3;grid-row:1}.srow .del{grid-row:1;grid-column:3}.srow .c-qty{grid-column:1/-1;grid-row:2}.srow .qty input{flex:1;width:auto}.srow .c-uni{grid-column:1/2;grid-row:3}.srow .c-min{grid-column:2/4;grid-row:3}.srow .stat{grid-column:1/-1;grid-row:4;padding:0}}
+@media (max-width:700px){.srow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}.srow .c-nom{grid-column:1/3;grid-row:1}.srow .sact{grid-row:1;grid-column:3}.srow .c-qty{grid-column:1/-1;grid-row:2}.srow .qty input{flex:1;width:auto}.srow .c-uni{grid-column:1/2;grid-row:3}.srow .c-min{grid-column:2/4;grid-row:3}.srow .stat{grid-column:1/-1;grid-row:4;padding:0}}
 
 /* ganancias */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
@@ -704,10 +720,19 @@ details.general .body{padding:0 18px 18px}
       <button class="plain" data-act="old-gastos-ok">${confirmOld?'Tocá de nuevo para borrar la lista':'Ya lo pasé, borrar la lista'}</button></div>`;
   }
   let confirmClear=false, confirmOld=false;
+  // lo cargado queda anotado: para cambiarlo hay que tocar Editar
+  const editando=new Set();
+  const prodVacio=p=>!String(p.nombre||'').trim()&&!p.items.length&&!p.pack.length;
+  const edita=(id,vacio)=>{if(vacio)editando.add(id);return editando.has(id);}; // lo vacío se abre para completar y sigue abierto hasta tocar Listo
+  function trabar(root){
+    root.querySelectorAll('.locked').forEach(c=>c.querySelectorAll('input,select,textarea,button').forEach(el=>{if(!el.hasAttribute('data-keep'))el.disabled=true;}));
+  }
+  const edBtn=(id,on,txt)=>on?`<button class="btn-ed ok" data-act="listo" data-id="${esc(id)}" data-keep>✓ Listo</button>`:`<button class="btn-ed" data-act="editar" data-id="${esc(id)}" data-keep>${txt||'Editar'}</button>`;
   function renderProducto(){
-    const p=cur(), i=state.sel;
+    const p=cur(), i=state.sel, on=edita(p.id,prodVacio(p));
     document.getElementById('producto').innerHTML=`
-      <div class="panel">
+      <div class="panel ${on?'editing':'locked'}">
+        <div class="edit-bar"><span class="lbl">${on?'Estás editando esta receta':'Para cambiar algo, tocá Editar'}</span>${edBtn(p.id,on,'Editar receta')}</div>
         <h3 style="margin-top:0">1. ¿Es con TACC o sin TACC?</h3>
         <div class="opts">
           <button class="opt" data-act="set-tipo" data-v="con" aria-pressed="${p.tipo!=='sin'}">Con TACC</button>
@@ -744,8 +769,10 @@ details.general .body{padding:0 18px 18px}
         </div>
         <p class="hint" style="margin-top:8px">Otros de la tanda: lo que gastás cada vez que la hacés y no está arriba (gas, papel manteca, moldes descartables). La ganancia se suma sobre el costo: si te cuesta $1.000 y ponés 50%, lo vendés a $1.500.</p>
         <div class="ticket" id="ticket">${ticketHTML(p)}</div>
+        ${on?`<button class="btn-ed ok listo-fin" data-act="listo" data-id="${esc(p.id)}" data-keep>✓ Listo, guardar receta</button>`:''}
         <button class="plain" data-act="clear">${confirmClear?'Tocá de nuevo para borrar esta receta':'Borrar esta receta'}</button>
       </div>`;
+    trabar(document.getElementById('producto'));
   }
   function renderGeneral(){
     const c=state.config;
@@ -811,22 +838,23 @@ details.general .body{padding:0 18px 18px}
   }
   function pedHTML(p){
     const tot=pedTotal(p);
-    const st=esSinTacc(p);
-    return `<div class="panel ped${p.entregado?' done':''}${st?' stacc':''}${p.prio==='alta'&&!p.entregado?' urg':''}" data-ped="${esc(p.id)}">
+    const st=esSinTacc(p), on=edita(p.id,!String(p.cliente||'').trim()&&!p.items.length);
+    return `<div class="panel ped${p.entregado?' done':''}${st?' stacc':''}${p.prio==='alta'&&!p.entregado?' urg':''} ${on?'editing':'locked'}" data-ped="${esc(p.id)}">
       <div class="ped-head">
         ${st?'<span class="chip tag-st">Sin TACC</span>':''}
         ${p.prio==='alta'&&!p.entregado?'<span class="chip tag-urg">Urgente</span>':''}
         ${cuandoHTML(p)}
         ${porNombre(p)?'':`<button class="st-tog" data-act="toggle-st" aria-pressed="${!!p.sinTacc}">${p.sinTacc?'✓ Es sin TACC':'¿Es sin TACC?'}</button>`}
+        <span style="margin-left:auto"></span>${edBtn(p.id,on)}
       </div>
       <div class="ped-top">
         <label class="field c-cli"><span>Cliente</span><input data-pf="cliente" value="${esc(p.cliente)}" placeholder="Nombre o @usuario"></label>
         <label class="field c-fec"><span>Para el</span><input type="date" data-pf="fecha" value="${esc(p.fecha)}"></label>
         <label class="field c-pri"><span>Prioridad</span><select data-pf="prio">${[['alta','Urgente'],['normal','Normal'],['baja','Puede esperar']].map(([v,l])=>`<option value="${v}" ${p.prio===v?'selected':''}>${l}</option>`).join('')}</select></label>
-        <button class="state${p.entregado?' on':''}" data-act="toggle-ent" aria-pressed="${p.entregado}">${p.entregado?'✓ Entregado':'Pendiente'}</button>
+        <button class="state${p.entregado?' on':''}" data-act="toggle-ent" aria-pressed="${p.entregado}" data-keep>${p.entregado?'✓ Entregado':'Pendiente'}</button>
       </div>
-      <div class="lines">${p.items.map(lineHTML).join('')||'<p class="empty">Todavía no tiene nada. Elegí abajo qué pan dulce quiere.</p>'}</div>
-      ${p.entregado?'':pickHTML(p)}
+      <div class="lines">${p.items.map(lineHTML).join('')||(on?'<p class="empty">Todavía no tiene nada. Elegí abajo qué quiere.</p>':'<p class="empty">Todavía no tiene nada. Tocá Editar para sumar.</p>')}</div>
+      ${p.entregado||!on?'':pickHTML(p)}
       <div class="ped-foot">
         <div class="tot"><small>Total</small><span data-tot>${$0(tot)}</span></div>
         <label class="field money"><span>Cobrado</span><input inputmode="decimal" data-pf="cobrado" value="${show(p.cobrado)}" placeholder="0"></label>
@@ -835,6 +863,7 @@ details.general .body{padding:0 18px 18px}
       </div>
       <label class="field ped-notes"><span>Notas</span><input data-pf="notas" value="${esc(p.notas)}" placeholder="Sin TACC, envío a…, retira el…"></label>
       ${descHTML(p)}
+      ${on?`<button class="btn-ed ok listo-fin" data-act="listo" data-id="${esc(p.id)}" data-keep>✓ Listo, guardar pedido</button>`:''}
       <button class="plain ped-del" data-act="del-ped">${confirmPed===p.id?delMsg(p):'Eliminar pedido'}</button>
     </div>`;
   }
@@ -859,6 +888,7 @@ details.general .body{padding:0 18px 18px}
     list.sort(ordenPed);
     const msg={pend:'No hay pedidos pendientes. Tocá Nuevo pedido para anotar uno.',done:'Todavía no marcaste pedidos como entregados.',all:'Todavía no hay pedidos. Tocá Nuevo pedido para anotar el primero.'}[pedFilter];
     document.getElementById('pedidos').innerHTML=list.length?list.map(pedHTML).join(''):`<div class="panel"><p class="empty" style="margin:0">${msg}</p></div>`;
+    trabar(document.getElementById('pedidos'));
   }
   function refreshPed(id){
     const p=state.pedidos.find(x=>x.id===id), el=document.querySelector(`[data-ped="${id}"]`); if(!p||!el)return;
@@ -877,13 +907,14 @@ details.general .body{padding:0 18px 18px}
   }
   function statHTML(x){const s=stStatus(x);return s==='sin'?'<span class="chip sin">Sin stock</span>':s==='low'?'<span class="chip debe">A reponer</span>':'<span class="chip ok">Hay</span>';}
   function stockRow(x){
-    return `<div class="srow" data-stock="${esc(x.id)}">
+    const on=edita(x.id,!String(x.nombre||'').trim());
+    return `<div class="srow ${on?'editing':'locked'}" data-stock="${esc(x.id)}">
       <label class="field c-nom"><span>Qué</span><input data-sf="nombre" value="${esc(x.nombre)}" placeholder="Ej: harina de arroz"></label>
       <div class="field c-qty"><span>Tengo</span><div class="qty"><button type="button" data-act="st-minus" aria-label="Menos">−</button><input inputmode="decimal" data-sf="cant" value="${show(x.cant)}" placeholder="0" aria-label="Cantidad de ${esc(x.nombre)}"><button type="button" data-act="st-plus" aria-label="Más">+</button></div></div>
       <label class="field c-uni"><span>Unidad</span><select data-sf="uni">${Object.keys(U).map(u=>`<option value="${u}" ${u===x.uni?'selected':''}>${U[u].label}</option>`).join('')}</select></label>
       <label class="field c-min"><span>Avisame con</span><input inputmode="decimal" data-sf="min" value="${show(x.min)}" placeholder="mínimo"></label>
       <div class="stat" data-stat>${statHTML(x)}</div>
-      <button class="del" data-act="del-stock" aria-label="Borrar">${confirmStock===x.id?'?':'×'}</button>
+      <div class="sact">${on?`<button class="del" data-act="del-stock" aria-label="Borrar">${confirmStock===x.id?'?':'×'}</button>`:''}${edBtn(x.id,on)}</div>
     </div>`;
   }
   function stockAlerts(){
@@ -897,6 +928,7 @@ details.general .body{padding:0 18px 18px}
     const groups=STIPOS.map(tp=>[tp,list.filter(x=>x.tipo===tp)]).filter(g=>g[1].length);
     document.getElementById('stock').innerHTML=groups.length?groups.map(([tp,xs])=>`<div class="sgroup"><h2>${tp}</h2><div class="panel">${xs.map(stockRow).join('')}<button class="add" data-act="new-stock" data-tipo="${tp}">+ Agregar en ${tp.toLowerCase()}</button></div></div>`).join('')
       :`<div class="panel"><p class="empty" style="margin:0">${stockFilter==='low'?'No hay nada para reponer.':'Todavía no cargaste nada. Tocá Agregar o traé los ingredientes de tus recetas.'}</p></div>`;
+    trabar(document.getElementById('stock'));
     stockAlerts();
   }
   function refreshStock(id){
@@ -1035,7 +1067,7 @@ details.general .body{padding:0 18px 18px}
     const b=e.target.closest('[data-act]'); if(!b)return;
     const a=b.dataset.act;
     const pedEl=b.closest('[data-ped]'), ped=pedEl&&state.pedidos.find(x=>x.id===pedEl.dataset.ped);
-    if(a==='new-ped'){const p=newPed();state.pedidos.push(p);if(pedFilter==='done')pedFilter='pend';renderPedidos();save();
+    if(a==='new-ped'){const p=newPed();editando.add(p.id);state.pedidos.push(p);if(pedFilter==='done')pedFilter='pend';renderPedidos();save();
       const f=document.querySelector(`[data-ped="${p.id}"] [data-pf="cliente"]`);if(f)f.focus();return;}
     if(a==='add-line'&&ped){const it={id:uid(),nombre:'',cant:1,precio:''};ped.items.push(it);renderPedidos();save();
       const f=document.querySelector(`[data-line="${it.id}"] [data-lf="nombre"]`);if(f)f.focus();return;}
@@ -1073,7 +1105,7 @@ details.general .body{padding:0 18px 18px}
       const st=stStep(sk.uni), n=Math.max(0,(parseNum(sk.cant)||0)+(a==='st-plus'?st:-st));
       sk.cant=cantStr(n); skEl.querySelector('[data-sf="cant"]').value=show(sk.cant); save(); refreshStock(sk.id); return;
     }
-    if(a==='new-stock'){const x=newStock('',b.dataset.tipo||'Ingredientes',b.dataset.tipo==='Ingredientes'||!b.dataset.tipo?'kg':'u');state.stock.push(x);if(stockFilter==='low')stockFilter='all';renderStock();save();
+    if(a==='new-stock'){const x=newStock('',b.dataset.tipo||'Ingredientes',b.dataset.tipo==='Ingredientes'||!b.dataset.tipo?'kg':'u');editando.add(x.id);state.stock.push(x);if(stockFilter==='low')stockFilter='all';renderStock();save();
       const f=document.querySelector(`[data-stock="${x.id}"] [data-sf="nombre"]`);if(f)f.focus();return;}
     if(a==='del-stock'&&sk){
       if(confirmStock!==sk.id){confirmStock=sk.id;b.textContent='?';b.setAttribute('aria-label','Tocá de nuevo para borrar');setTimeout(()=>{if(confirmStock===sk.id){confirmStock=null;if(b.isConnected){b.textContent='×';b.setAttribute('aria-label','Borrar');}}},4000);return;}
@@ -1081,11 +1113,21 @@ details.general .body{padding:0 18px 18px}
     }
     if(a==='stock-from-recipes'){
       const have=new Set(state.stock.map(x=>String(x.nombre).trim().toLowerCase()));let n=0;
-      for(const p of state.productos) for(const it of p.items){const k=String(it.nombre).trim();if(k&&!have.has(k.toLowerCase())){have.add(k.toLowerCase());state.stock.push(newStock(k,'Ingredientes',U[it.compraUni]?it.compraUni:'kg'));n++;}}
+      for(const p of state.productos) for(const it of p.items){const k=String(it.nombre).trim();if(k&&!have.has(k.toLowerCase())){have.add(k.toLowerCase());{const ns=newStock(k,'Ingredientes',U[it.compraUni]?it.compraUni:'kg');editando.add(ns.id);state.stock.push(ns);}n++;}}
       document.getElementById('stock-msg').textContent=n?`Agregué ${n} ingrediente${n===1?'':'s'} de tus recetas. Completá cuánto tenés.`:'Ya están todos los ingredientes de tus recetas (o todavía no cargaste ninguno en Costos y precios).';
       if(n){stockFilter='all';renderStock();save();} return;
     }
     const p=cur();
+    if(a==='editar'||a==='listo'){
+      const id=b.dataset.id;
+      if(a==='editar') editando.add(id); else {editando.delete(id); if(dirty) commit();}
+      const enPed=state.pedidos.some(x=>x.id===id), enSt=(state.stock||[]).some(x=>x.id===id);
+      if(enPed) renderPedidos(); else if(enSt) renderStock(); else renderProducto();
+      const box=document.querySelector(`[data-ped="${id}"],[data-stock="${id}"]`)||document.getElementById('producto');
+      if(a==='listo'){ if(enPed||enSt) box.scrollIntoView({block:'nearest'}); }
+      else{ const f=box.querySelector('input:not([type=date])'); if(f) f.focus({preventScroll:true}); }
+      return;
+    }
     if(a==='sel'){state.sel=Number(b.dataset.i);confirmClear=false;renderPicker();renderProducto();return;}
     if(a==='save'){commit();return;}
     if(a==='export'){exportar();return;}
@@ -1129,7 +1171,7 @@ details.general .body{padding:0 18px 18px}
       state.sel=Math.max(0,Math.min(state.sel,state.productos.length-1));
       renderPicker();renderProducto(); save(); return;
     }
-    if(a==='new-prod'){state.productos.push(newProd());state.sel=state.productos.length-1;confirmClear=false;renderPicker();renderProducto();save();
+    if(a==='new-prod'){const np=newProd();editando.add(np.id);state.productos.push(np);state.sel=state.productos.length-1;confirmClear=false;renderPicker();renderProducto();save();
       const f=document.querySelector('[data-p="nombre"]');if(f)f.focus();return;}
   });
 
