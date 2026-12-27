@@ -218,6 +218,24 @@ details.general .body{padding:0 18px 18px}
 .prow .usos{font-size:.8em;color:var(--muted);padding-bottom:12px}
 .prow.pk{grid-template-columns:minmax(0,2fr) 110px 130px minmax(0,1fr)}
 @media (max-width:640px){.prow{grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.2fr);gap:6px;padding:8px 0}.prow .c-n{grid-column:1/-1}.prow .usos{grid-column:1/-1;padding:0}.prow.pk{grid-template-columns:1fr 1fr}.prow .field>span{font-size:.75em}.prow input,.prow select{min-height:38px;padding:6px 8px}.prow .money input{padding-left:1.7em}.prow .money::before{height:38px;line-height:38px}.locked .prow .c-n input{font-weight:700}}
+.ficha h2{margin:0;font-size:1.35em;line-height:1.2}
+.fi-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.fi-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.fi-btns{display:flex;gap:8px}
+.fi-cost{width:100%;border-collapse:collapse;margin:16px 0 6px;font-size:.95em}
+.fi-cost th{font-weight:700;color:var(--accent);text-align:right;padding:4px 6px}
+.fi-cost td{text-align:right;padding:7px 6px;border-top:1px dashed var(--line);white-space:nowrap}
+.fi-cost td:first-child{text-align:left;color:var(--muted)}
+.fi-cost tr.g td{font-weight:700;color:var(--ok,#3c6b3c)}.fi-cost tr.g td:first-child{color:var(--ink)}
+.fi-cost td.neg{color:#b3261e}
+.fi-sec{margin-top:10px;border-top:1px solid var(--line);padding-top:4px}
+.fi-sec summary{cursor:pointer;font-weight:700;padding:10px 0;display:flex;justify-content:space-between;gap:10px;list-style:none}
+.fi-sec summary::-webkit-details-marker{display:none}
+.fi-sec summary::after{content:"▾";color:var(--accent)}.fi-sec[open] summary::after{content:"▴"}
+.fi-sec summary span{font-weight:400;color:var(--muted);margin-left:auto;font-size:.9em}
+.fi-list{list-style:none;margin:0 0 8px;padding:0}
+.fi-list li{display:grid;grid-template-columns:minmax(0,1fr) auto 5.5em;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:.95em}
+.fi-list li:last-child{border-bottom:0}.fi-list .q{color:var(--muted);white-space:nowrap}.fi-list .c{text-align:right;white-space:nowrap}
 .pline{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:9px 0;border-bottom:1px dashed var(--line)}.pline:last-child{border-bottom:0}.pline b{flex:1 1 12em}.pline .pv{font-weight:600;color:var(--accent);white-space:nowrap}.pline small{flex-basis:100%;color:var(--muted)}
 .plist h3{margin:16px 0 4px}.plist h3:first-of-type{margin-top:4px}
 /* anotado: se lee, no se toca hasta tocar Editar */
@@ -739,8 +757,34 @@ details.general .body{padding:0 18px 18px}
     root.querySelectorAll('.locked').forEach(c=>c.querySelectorAll('input,select,textarea,button').forEach(el=>{if(!el.hasAttribute('data-keep'))el.disabled=true;}));
   }
   const edBtn=(id,on,txt)=>on?`<button class="btn-ed ok" data-act="listo" data-id="${esc(id)}" data-keep>✓ Listo</button>`:`<button class="btn-ed" data-act="editar" data-id="${esc(id)}" data-keep>${txt||'Editar'}</button>`;
+  // receta anotada: una ficha corta para leer de un vistazo
+  function fichaHTML(p){
+    const tot=p.items.reduce((s,it)=>s+(itemCosto(it)||0),0);
+    const uni=it=>{const u=UCORTA[it.usoUni]??it.usoUni; return show(it.usoCant)+(u?' '+u:(parseNum(it.usoCant)===1?' unidad':' unidades'));};
+    const packs=[...new Map(p.pack.filter(k=>String(k.nombre).trim()).map(k=>[norm(k.nombre)+'|'+(k.tam||''),k])).values()];
+    const porPeso=esPorPeso(p);
+    return `<div class="panel ficha">
+      <div class="fi-head">
+        <div><h2>${esc(prodNombre(p))}</h2>
+          <div class="fi-tags"><span class="chip ${p.tipo==='sin'?'tag-st':'when'}">${p.tipo==='sin'?'Sin TACC':'Con TACC'}</span>${porPeso?`<span class="chip when">Rinde ${show(p.rindeG)} g</span>`:''}${parseNum(p.horas)>0?`<span class="chip when">${show(p.horas)} h de trabajo</span>`:''}</div></div>
+        <div class="fi-btns"><button class="btn-ed" data-act="dup-prod" title="Copia esta receta para hacer otro gusto">Duplicar</button><button class="btn-ed" data-act="editar" data-id="${esc(p.id)}">Editar</button></div>
+      </div>
+      ${porPeso?`<table class="fi-cost"><thead><tr><th></th>${TAMS.map(g=>`<th>${g} g</th>`).join('')}</tr></thead><tbody>
+        <tr><td>Te cuesta</td>${TAMS.map(g=>`<td>${$0(costoTam(p,g))}</td>`).join('')}</tr>
+        <tr><td>Lo vendés</td>${TAMS.map(g=>{const v=precioVenta(p.tipo,g);return `<td>${v?$0(v):'—'}</td>`;}).join('')}</tr>
+        <tr class="g"><td>Ganás</td>${TAMS.map(g=>{const v=precioVenta(p.tipo,g),ga=v-costoTam(p,g);return `<td class="${ga<0?'neg':''}">${v?$0(ga):'—'}</td>`;}).join('')}</tr>
+      </tbody></table>`:'<p class="note">Falta cuántos gramos salen para calcular el costo de cada tamaño. Tocá Editar y completalo.</p>'}
+      <details class="fi-sec"><summary>Ingredientes <span>${p.items.length} · ${$0(tot)} toda la receta</span></summary>
+        ${p.items.length?`<ul class="fi-list">${p.items.map(it=>`<li><span>${esc(String(it.nombre).trim()||'Sin nombre')}</span><span class="q">${uni(it)}</span><span class="c">${parseNum(it.precio)>0?$0(itemCosto(it)):'sin precio'}</span></li>`).join('')}</ul>`:'<p class="empty">Todavía no tiene ingredientes.</p>'}
+      </details>
+      <details class="fi-sec"><summary>Packaging <span>${packs.length?packs.length+' cosas':'nada cargado'}</span></summary>
+        ${packs.length?`<ul class="fi-list">${packs.map(k=>`<li><span>${esc(String(k.nombre).trim())}</span><span class="q">${k.tam?k.tam+' g':'todos'}</span><span class="c">${parseNum(k.pago)>0&&parseNum(k.compra)>0?$0(packCosto(k)):'sin precio'}</span></li>`).join('')}</ul>`:'<p class="empty">No tiene packaging. Tocá Editar para sumarlo.</p>'}
+      </details>
+    </div>`;
+  }
   function renderProducto(){
     const p=cur(), i=state.sel, on=edita(p.id,prodVacio(p));
+    if(!on){ document.getElementById('producto').innerHTML=fichaHTML(p); return; }
     document.getElementById('producto').innerHTML=`
       <div class="panel ${on?'editing':'locked'}">
         <div class="edit-bar"><span class="lbl">${on?'Estás editando esta receta':'Para cambiar algo, tocá Editar'}</span><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">${on?'':`<button class="btn-ed" data-act="dup-prod" data-keep title="Copia esta receta para hacer otro gusto">Duplicar</button>`}${edBtn(p.id,on,'Editar receta')}</span></div>
