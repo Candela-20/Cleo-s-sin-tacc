@@ -546,7 +546,7 @@ details.general .body{padding:0 18px 18px}
   function mezclar(base,loc,rem){
     // junta lo de los dos celus: cada cosa (receta, pedido, stock) queda con el último cambio
     const borr=new Set([...(loc.borrados||[]),...(rem.borrados||[])]);
-    const J=x=>JSON.stringify(x);
+    const J=x=>JSON.stringify(x,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,q)=>(o[q]=v[q],o),{}):v); // compara sin importar el orden
     const col=k=>{
       const B=new Map(((base&&base[k])||[]).map(x=>[x.id,x])), L=new Map((loc[k]||[]).map(x=>[x.id,x])), R=new Map((rem[k]||[]).map(x=>[x.id,x]));
       const out=[];
